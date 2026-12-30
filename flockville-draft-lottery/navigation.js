@@ -1,7 +1,7 @@
 (() => {
-  const pages = new Set(["home", "ability", "lottery", "results", "history", "live", "help"]);
+  const pages = new Set(["home", "rules", "conversions", "ability", "lottery", "results", "history", "live", "help"]);
   const anchorPages = {
-    "ability-guide": "ability", setup: "lottery", odds: "lottery", draw: "lottery",
+    rulebook: "rules", conversions: "conversions", "ability-guide": "ability", setup: "lottery", odds: "lottery", draw: "lottery",
     results: "results", history: "history", "how-it-works": "help",
   };
 
@@ -42,7 +42,7 @@
     if (!pages.has(page)) return;
     event.preventDefault();
     const current = new URL(location.href);
-    ["q", "pos", "type", "sort", "dir", "favorites"].forEach((key) => {
+    ["q", "pos", "type", "sort", "dir", "favorites", "policy"].forEach((key) => {
       if (!target.searchParams.has(key) && current.searchParams.has(key)) {
         target.searchParams.set(key, current.searchParams.get(key));
       }

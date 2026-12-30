@@ -1411,6 +1411,9 @@ function applyAbilityUrl() {
   const type = document.getElementById("abilityType");
   const favorites = document.getElementById("abilityFavoritesOnly");
   search.value = params.get("q") || "";
+  const policy = document.getElementById("abilityPolicy");
+  const filter = params.get("policy");
+  if (policy) policy.value = ["banned", "limited", "line", "exclude"].includes(filter) ? filter : "";
   const positionValue = params.get("pos") || "";
   const typeValue = params.get("type") || "";
   position.value = abilityChartEntries.some((entry) => entry.position === positionValue) ? positionValue : "";
@@ -1430,6 +1433,7 @@ function abilityFilterUrl() {
     q: document.getElementById("abilitySearch").value,
     pos: document.getElementById("abilityPosition").value,
     type: document.getElementById("abilityType").value,
+    policy: document.getElementById("abilityPolicy")?.value || "",
     sort: abilitySortKey === "position" ? "" : abilitySortKey,
     dir: abilitySortDirection === "asc" ? "" : abilitySortDirection,
     favorites: document.getElementById("abilityFavoritesOnly")?.checked ? "1" : "",
@@ -1441,6 +1445,13 @@ function abilityFilterUrl() {
   return url;
 }
 
+function abilityBadge(entry, details = false) {
+  const policy = globalThis.leagueRules?.abilityRule(entry);
+  if (!policy) return "";
+  return `<span class="ability-label ${policy.type}">${escapeHtml(policy.label)}</span>` +
+    (details ? `<p class="policy-note">${escapeHtml(policy.note)}</p>` : "");
+}
+
 function renderAbilityCompare() {
   const panel = document.getElementById("abilityComparePanel");
   const container = document.getElementById("abilityCompareEntries");
@@ -1450,6 +1461,7 @@ function renderAbilityCompare() {
   panel.hidden = !entries.length;
   container.innerHTML = entries.map(({ entry, index }) => `<article class="ability-compare-entry">
     <h3>${escapeHtml(entry.ability)} (${escapeHtml(entry.position)})</h3>
+    ${abilityBadge(entry, true)}
     <dl>${ABILITY_FIELDS.map(([label, key]) => `<div><dt>${label}</dt><dd>${escapeHtml(entry[key] || "Not specified in chart")}</dd></div>`).join("")}</dl>
     <button type="button" class="button secondary" data-ability-remove="${index}" aria-label="Remove ${escapeHtml(entry.ability)} (${escapeHtml(entry.position)}) from comparison">Remove</button>
   </article>`).join("");
@@ -1462,12 +1474,15 @@ function renderAbilityChart() {
   const position = document.getElementById("abilityPosition")?.value || "";
   const abilityType = document.getElementById("abilityType")?.value || "";
   const favoritesOnly = document.getElementById("abilityFavoritesOnly")?.checked;
+  const policy = document.getElementById("abilityPolicy")?.value;
   const openRows = new Set([...body.querySelectorAll("details[open]")].map((details) => details.dataset.abilityIndex));
   const filtered = abilityChartEntries
     .map((entry, index) => ({ entry, index }))
     .filter(({ entry }) => (!position || entry.position === position) &&
       (!abilityType || entry.abilityType === abilityType) &&
       (!favoritesOnly || abilityFavorites.has(abilityEntryId(entry))) &&
+      (!policy || (policy === "exclude" ? leagueRules.abilityRule(entry)?.type !== "banned"
+        : leagueRules.abilityRule(entry)?.type === policy)) &&
       (!query || Object.values(entry).some((value) => String(value).toLowerCase().includes(query))))
     .sort((a, b) => compareAbilityValues(a.entry, b.entry, abilitySortKey) * (abilitySortDirection === "asc" ? 1 : -1) ||
       (abilitySortKey === "position" ? compareAbilityValues(a.entry, b.entry, "ability") : 0) ||
@@ -1483,9 +1498,10 @@ function renderAbilityChart() {
   body.innerHTML = filtered.length
     ? filtered.slice(start, start + ABILITY_PAGE_SIZE).map(({ entry, index: entryIndex }) => `<tr role="row">${columns.map((key, index) => {
       const value = String(entry[key] || "—");
-      return `<td role="cell" data-label="${labels[index]}">${escapeHtml(value)}</td>`;
+      return `<td role="cell" data-label="${labels[index]}">${escapeHtml(value)}${key === "ability" ? abilityBadge(entry) : ""}</td>`;
     }).join("")}<td role="cell" class="ability-details-cell"><details data-ability-index="${entryIndex}"${openRows.has(String(entryIndex)) ? " open" : ""}>
       <summary>Full requirements<span class="sr-only"> for ${escapeHtml(entry.ability)} (${escapeHtml(entry.position)})</span></summary>
+      ${globalThis.leagueRules?.abilityRule(entry) ? `<p class="policy-note">${escapeHtml(leagueRules.abilityRule(entry).note)}</p>` : ""}
       <dl>${[["Silver", "silverRequirements"], ["Gold", "goldRequirements"], ["Chart notes", "verificationStatus"]]
         .map(([label, key]) => `<div><dt>${label}</dt><dd>${escapeHtml(entry[key] || "Not specified in chart")}</dd></div>`).join("")}</dl>
       <div class="ability-entry-actions">
@@ -1497,6 +1513,8 @@ function renderAbilityChart() {
   document.getElementById("abilityCount").textContent =
     filtered.length ? `Showing ${start + 1}–${Math.min(start + ABILITY_PAGE_SIZE, filtered.length)} of ${filtered.length} matches (${abilityChartEntries.length} chart entries).`
       : `No matches in ${abilityChartEntries.length} chart entries.`;
+  const jump = document.getElementById("abilityJump");
+  if (jump) jump.textContent = filtered.length === 1 ? "View 1 match ↓" : `View ${filtered.length} matches ↓`;
   document.getElementById("abilityPage").innerHTML = Array.from({ length: pageCount }, (_, index) =>
     `<option value="${index + 1}"${index + 1 === abilityPage ? " selected" : ""}>${index + 1} of ${pageCount}</option>`).join("");
   document.getElementById("abilityPage").disabled = pageCount === 1;
@@ -1585,6 +1603,7 @@ function initializeAbilityFilters() {
   document.getElementById("abilitySearch")?.addEventListener("input", resetPage);
   document.getElementById("abilityPosition")?.addEventListener("change", resetPage);
   document.getElementById("abilityType")?.addEventListener("change", resetPage);
+  document.getElementById("abilityPolicy")?.addEventListener("change", resetPage);
   document.getElementById("abilityFavoritesOnly")?.addEventListener("change", resetPage);
   globalThis.addEventListener("popstate", applyAbilityUrl);
   globalThis.addEventListener("hub:navigate", applyAbilityUrl);
@@ -1662,14 +1681,21 @@ function initializeAbilityFilters() {
     abilitySortDirection = abilitySortDirection === "asc" ? "desc" : "asc";
     resetPage();
   });
-  const changePage = (page) => {
-    abilityPage = page;
-    renderAbilityChart();
+  const focusMatches = () => {
     const chart = document.querySelector(".ability-browse-bar");
     chart.tabIndex = -1;
     chart.focus({ preventScroll: true });
     chart.scrollIntoView({ block: "start" });
   };
+  const changePage = (page) => {
+    abilityPage = page;
+    renderAbilityChart();
+    focusMatches();
+  };
+  document.getElementById("abilityJump")?.addEventListener("click", focusMatches);
+  document.getElementById("abilitySearch")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) focusMatches();
+  });
   document.getElementById("abilityPreviousPage")?.addEventListener("click", () => changePage(abilityPage - 1));
   document.getElementById("abilityNextPage")?.addEventListener("click", () => changePage(abilityPage + 1));
   document.getElementById("abilityPage")?.addEventListener("change", (event) => changePage(Number(event.target.value)));
@@ -1677,6 +1703,8 @@ function initializeAbilityFilters() {
     document.getElementById("abilitySearch").value = "";
     document.getElementById("abilityPosition").value = "";
     document.getElementById("abilityType").value = "";
+    const policy = document.getElementById("abilityPolicy");
+    if (policy) policy.value = "";
     const favorites = document.getElementById("abilityFavoritesOnly");
     if (favorites) favorites.checked = false;
     resetPage();
@@ -1746,15 +1774,15 @@ function getBallGroupLabel(ballCount) {
   return `${ballCount}-ball tier`;
 }
 
-function buildLotteryTransparencyData() {
+function buildLotteryTransparencyData(pick = 1) {
   const entries = buildLotteryEntries();
   const totalBalls = entries.reduce((sum, entry) => sum + entry.balls, 0);
-  const eligibleBalls = entries.filter((entry) => isEligibleForPick(entry, 1, entries))
+  const eligibleBalls = entries.filter((entry) => isEligibleForPick(entry, pick, entries))
     .reduce((sum, entry) => sum + entry.balls, 0);
   const grouped = new Map();
 
   entries.forEach((entry) => {
-    const chance = eligibleBalls && isEligibleForPick(entry, 1, entries) ? entry.balls / eligibleBalls : 0;
+    const chance = eligibleBalls && isEligibleForPick(entry, pick, entries) ? entry.balls / eligibleBalls : 0;
     entry.percent = chance * 100;
     const key = String(entry.balls);
     const existing = grouped.get(key) || {
@@ -1766,6 +1794,9 @@ function buildLotteryTransparencyData() {
 
     existing.entries.push({
       slot: entry.standingIndex + 1,
+      cpuLocked: entry.cpuLocked,
+      previousTopThree: entry.previousTopThree,
+      previousNumberOne: entry.previousNumberOne,
       team: entry.name,
       owner: entry.owner,
       balls: entry.balls,
@@ -1789,60 +1820,65 @@ function buildLotteryTransparencyData() {
 }
 
 function renderLotteryTransparency() {
-  const data = buildLotteryTransparencyData();
-
-  if (!data.entries.length) {
-    els.lotteryTransparency.innerHTML = '<p class="helper-text">Add teams to see each team\'s weighted odds and lottery ball counts.</p>';
+  const controls = document.getElementById("oddsControls");
+  const matches = document.getElementById("oddsMatches");
+  const pool = buildLotteryTransparencyData();
+  if (!pool.entries.length) {
+    controls.hidden = matches.hidden = true;
+    els.lotteryTransparency.innerHTML = '<p class="helper-text">Add teams to see the draw odds and lottery ball counts.</p>';
     return;
   }
-
-  const rows = data.groups
-    .flatMap((group) => group.entries)
-    .sort((a, b) => a.slot - b.slot)
-    .map(
-      (entry) => `
-        <tr>
-          <td>#${entry.slot}</td>
-          <td>${escapeHtml(entry.team)} ${buildCpuBadge(entry)} ${buildTieBreakBadge(entry)}</td>
-          <td>${entry.owner && entry.owner !== entry.team ? escapeHtml(entry.owner) : '<span class="muted-text">Same team</span>'}</td>
-          <td>${entry.balls}</td>
-          <td>
-            <div class="odds-bar" aria-hidden="true"><span style="width: ${Math.min(100, entry.percent).toFixed(1)}%"></span></div>
-            ${entry.percent.toFixed(1)}%
-          </td>
-        </tr>
-      `
-    )
-    .join("");
-
-  const groupSummary = data.groups
-    .map((group) => `<div class="audit-row"><strong>${escapeHtml(group.label)}:</strong> <span>${group.entries.length} teams · ${group.balls} balls · ${group.percent.toFixed(1)}%</span></div>`)
-    .join("");
-
+  // A CPU slot is fixed. Apply the existing eligibility function to the
+  // first slot that actually gets a ball draw, with the full pool intact.
+  const first = pool.entries.findIndex(entry => !entry.cpuLocked) + 1;
+  const pick = first <= clampLotteryPickCount(els.lotteryPickCount.value) ? first : 0;
+  const data = pick > 1 ? buildLotteryTransparencyData(pick) : pool;
+  const query = (document.getElementById("oddsSearch").value || "").toLowerCase().trim();
+  const filter = document.getElementById("oddsFilter").value;
+  controls.hidden = matches.hidden = false;
+  const entries = data.groups.flatMap(g => g.entries).sort((a,b) => a.slot - b.slot);
+  const visible = entries.filter(e => {
+    const flags = {
+      eligible: pick && e.percent > 0, protected: pick && !e.cpuLocked && !e.percent,
+      locked: e.cpuLocked, traded: e.owner && e.owner !== e.team,
+    };
+    return (!filter || flags[filter]) && (!query || [e.team,e.owner].some(v => v?.toLowerCase().includes(query)));
+  });
+  matches.textContent = `Showing ${visible.length} of ${entries.length} teams`;
+  const firstPick = !pick ? "All selected draw slots are CPU locked. No weighted draw."
+    : !data.eligibleBalls ? `No eligible team for pick #${pick}. Review protections before starting.`
+    : `First open pick #${pick} · ${data.eligibleBalls} eligible balls of ${data.totalBalls}`;
+  const rows = visible.map(entry => {
+    const reason = entry.cpuLocked ? "Fixed slot" : !pick ? "No draw" : entry.percent ? ""
+      : entry.previousTopThree && els.topThreeCooldownToggle.checked ? "Top-3 cooldown" : "Previous #1";
+    return `<tr>
+      <td data-label="Slot">#${entry.slot}</td>
+      <td data-label="Team">${escapeHtml(entry.team)} ${buildCpuBadge(entry)} ${buildTieBreakBadge(entry)}</td>
+      <td data-label="Owner">${entry.owner && entry.owner !== entry.team ? escapeHtml(entry.owner) : '<span class="muted-text">Same team</span>'}</td>
+      <td data-label="Balls">${entry.balls}</td>
+      <td data-label="Chance">${reason ? `<span class="odds-reason">${reason}</span>` : `<div class="odds-bar" aria-hidden="true"><span style="width:${entry.percent.toFixed(1)}%"></span></div>${entry.percent.toFixed(1)}%`}</td>
+    </tr>`;
+  }).join("");
+  const groups = data.groups.map(g => `<div class="audit-row"><strong>${escapeHtml(g.label)}</strong><span>${g.entries.length} teams · ${g.balls} balls${pick ? " · " + g.percent.toFixed(1) + "%" : ""}</span></div>`).join("");
   els.lotteryTransparency.innerHTML = `
-    <p class="helper-text">Every ball is one weighted entry in the draw. More balls means a higher chance, and all entries are shown below from the same weighting used to run the lottery.</p>
-    <div class="table-wrap">
-      <table class="odds-table">
-        <thead>
-          <tr>
-            <th title="Draft slot before the lottery (worst record = #1).">Pre-lottery slot</th>
-            <th>Team</th>
-            <th title="The team that currently owns this pick. It receives whatever pick this entry wins.">Pick owner</th>
-            <th title="Lottery balls: 3 for the bottom four, 2 for the next four, 1 for everyone else.">Balls</th>
-            <th title="Chance of winning #1 after enabled protections remove ineligible entrants.">Chance (first draw)</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>
-    <div class="odds-totals">
-      ${groupSummary}
-      <div class="audit-row"><strong>Total balls:</strong> <span>${data.totalBalls}</span></div>
-      <div class="audit-row"><strong>Eligible balls for #1:</strong> <span>${data.eligibleBalls}</span></div>
-      <div class="audit-row"><strong>Sum of displayed chances:</strong> <span>${data.totalPercent.toFixed(1)}%</span></div>
-    </div>
-  `;
+    <p class="draw-summary">${firstPick}</p>
+    ${rows ? `<div class="table-wrap"><table class="odds-table" aria-label="Draft lottery chances">
+      <thead><tr><th>Pre-lottery slot</th><th>Team</th><th>Pick owner</th><th>Balls</th><th>First draw</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>` : '<p>No matches. Clear the filters to see every team.</p>'}
+    <div class="odds-totals">${groups}
+      <div class="audit-row"><strong>Total balls</strong><span>${data.totalBalls}</span></div>
+      ${pick ? `<div class="audit-row"><strong>Total chance · full pool</strong><span>${data.totalPercent.toFixed(1)}%</span></div>` : ""}
+    </div>`;
 }
+
+document.getElementById("oddsSearch")?.addEventListener("input", renderLotteryTransparency);
+document.getElementById("oddsFilter")?.addEventListener("change", renderLotteryTransparency);
+document.getElementById("clearOdds")?.addEventListener("click", () => {
+  document.getElementById("oddsFilter").value = "";
+  document.getElementById("oddsSearch").value = "";
+  renderLotteryTransparency();
+  document.getElementById("oddsSearch").focus();
+});
 
 function formatTime(isoString) {
   if (!isoString) return "Not run yet";

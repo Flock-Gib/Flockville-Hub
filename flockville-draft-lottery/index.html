@@ -3,61 +3,90 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="FLOCKVILLE HUB — Madden league tools, ability guide, and draft lottery archive." />
+  <meta name="description" content="Flockville’s Madden 27 league rules, position conversions, ability guide, live draft lottery and history." />
   <title>FLOCKVILLE HUB | Ability Guide &amp; Draft Lottery</title>
+  <link rel="icon" href="assets/league/crest.webp" type="image/webp" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="league.css" />
   <script src="brand-logo.js" defer></script>
 </head>
 <body>
   <main class="app-shell">
-    <header class="hero">
+    <header class="hero hub-mast">
       <div class="brand-mark">
-        <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcset="assets/flockville-energy-logo.png" />
-          <img class="hero-logo" src="assets/flockville-energy-logo.gif" width="508" height="337" alt="Flockville purple raven shield logo" />
-        </picture>
+        <a href="?page=home" aria-label="Flockville home">
+          <picture>
+            <source media="(prefers-reduced-motion: reduce)" srcset="assets/flockville-energy-logo.png" />
+            <img class="hero-logo" src="assets/flockville-energy-logo.gif" width="508" height="337" alt="Flockville purple raven shield logo" />
+          </picture>
+          <span class="home-crest" aria-hidden="true"></span>
+        </a>
         <button class="logo-motion-toggle" type="button" aria-pressed="false">Pause logo animation</button>
       </div>
-      <div>
-        <p class="eyebrow">FLOCKVILLE LLC</p>
-        <h1>FLOCKVILLE HUB</h1>
-        <p class="tagline">Madden League Tools · Ability Guide · Fair. Competitive. No Tanking.</p>
-        <div class="button-row hero-actions">
-          <a class="button secondary" href="info.html">Full Guide</a>
-        </div>
+      <h1>FLOCKVILLE <span>HUB</span></h1>
+      <div class="hero-actions">
+        <a class="manual-link" href="info.html" aria-label="Full Guide" title="Full Guide">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>
+          <span>Full Guide</span>
+        </a>
+        <a id="memberNotice" hidden href="?page=history#cloudHistoryHeading" aria-label="Commissioner sign-in" title="Commissioner sign-in">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>
+          <span>Commissioner sign-in</span>
+        </a>
       </div>
     </header>
-
     <nav class="site-nav" aria-label="Main sections">
       <a href="?page=home">Home</a>
+      <a href="?page=rules">League rules</a>
+      <a href="?page=conversions">Conversions</a>
       <a href="?page=ability">Ability Guide</a>
       <a href="?page=lottery">Lottery</a>
       <a href="?page=results">Results</a>
       <a href="?page=history">History</a>
-      <a href="?page=live">Watch live</a>
       <a href="?page=help">How it works</a>
+      <a href="?page=live" class="live-link"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>Watch live</a>
     </nav>
-
-    <aside id="memberNotice" class="hub-notice" hidden>
-      <strong>Member view</strong><span class="hub-member-help"> · Browse the guide, history and live draws.</span>
-      <a href="?page=history#cloudHistoryHeading">Commissioner sign-in</a>
-    </aside>
-
-    <section id="home" class="panel" data-page="home" aria-labelledby="homeHeading">
-      <p class="eyebrow">WELCOME TO THE FLOCK</p>
-      <h2 id="homeHeading">Your league. One home.</h2>
-      <p class="helper-text">League news, draft night and the tools you need for the next season.</p>
-      <p id="hubStatus" role="status" class="helper-text">Loading league information…</p>
-      <div id="homeStats" class="hub-card-grid"></div>
-      <div class="hub-card-grid hub-links">
-        <a href="?page=ability"><strong>Ability guide</strong><span>Find, favorite and compare player abilities.</span></a>
-        <a href="?page=live"><strong>Draft night live</strong><span>Follow the commissioner’s reveals on any device.</span></a>
-        <a href="?page=history"><strong>League history</strong><span>Search past picks and compare seasons.</span></a>
+    <section id="home" data-page="home" aria-labelledby="homeHeading">
+      <div class="home-feature">
+        <p class="kicker">Flockville LLC <i></i> Madden 27</p>
+        <h2 id="homeHeading">Welcome to <br>the <em>Flock</em></h2>
+        <div class="feature-links">
+          <a href="?page=rules" class="gold-button">League rules <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+          <a href="assets/league/quick-reference.pdf" target="_blank" rel="noopener" class="outline-button">Quick reference <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6M13 4h7v7m0-7L9 15"/></svg></a>
+        </div>
       </div>
-      <h3>League announcements</h3>
-      <div id="homeAnnouncements"></div>
-      <h3>Next league event</h3>
-      <div id="homeEvent"></div>
+      <div id="homeStats" aria-label="League overview"></div>
+      <div class="home-layout">
+        <div class="tools-list">
+          <h3 class="hub-heading">League tools</h3>
+          <a href="?page=ability">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
+            <span><strong>Ability guide</strong><small>Check limits, compare ratings and save favorites.</small></span>
+          </a>
+          <a href="?page=conversions">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
+            <span><strong>Position checker</strong><small>Check player ratings and approval requirements.</small></span>
+          </a>
+          <a href="?page=lottery">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
+            <span><strong>Draft lottery</strong><small>Review the odds or watch draft night live.</small></span>
+          </a>
+          <a href="?page=history">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+            <span><strong>League history</strong><small>Find previous picks and compare seasons.</small></span>
+          </a>
+        </div>
+        <div class="news-list">
+          <h3 class="hub-heading">League updates</h3>
+          <div class="news-board">
+            <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h6l11-5v15L9 14H3zM9 9v5l2 6H7l-2-6"/></svg>Announcements</h4>
+            <div id="homeAnnouncements"></div>
+            <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h1m4 0h1"/></svg>Next league event</h4>
+            <div id="homeEvent"></div>
+            <div class="hub-status"><span id="hubStatus" role="status">Loading league information…</span><button class="retry-dashboard" id="hubRetry" type="button" hidden>Retry</button></div>
+          </div>
+        </div>
+      </div>
       <details class="commissioner-only hub-editor">
         <summary>Edit league dashboard</summary>
         <p class="helper-text">Published to everyone. Do not include private information. Event time uses your current time zone.</p>
@@ -67,6 +96,45 @@
         <label>Event time <input id="hubEventTime" type="datetime-local" /></label>
         <button id="hubSaveBtn" class="button primary">Publish dashboard</button>
       </details>
+    </section>
+
+    <section id="rulebook" class="panel guide-view" data-page="rules" aria-labelledby="rulesHeading">
+      <div class="section-heading">
+        <div><p class="kicker">Madden 27</p><h2 id="rulesHeading">League rules</h2></div>
+        <div class="feature-links">
+          <a class="gold-button" href="assets/league/quick-reference.pdf" target="_blank" rel="noopener">Game day PDF ↗</a>
+          <a class="outline-button" href="assets/league/handbook.pdf" target="_blank" rel="noopener">Full handbook ↗</a>
+        </div>
+      </div>
+      <p class="mandatory-rule">Both teams must show their playbook on stream every game.</p>
+      <div class="rules-controls">
+        <label>Find a rule<input id="ruleQuery" type="search" placeholder="Try 4th down, trades, KOs or SUBLB" autocomplete="off"></label>
+        <label>Topic<select id="ruleTopic"><option value="">All topics</option></select></label>
+        <button class="button secondary" id="clearRules" type="button">Clear</button>
+      </div>
+      <div class="rules-tools"><span id="rulesCount" role="status"></span><button id="expandRules" type="button">Expand all</button></div>
+      <div id="rulesList"></div>
+    </section>
+
+    <section id="conversions" class="panel guide-view" data-page="conversions" aria-labelledby="conversionHeading">
+      <div class="section-heading">
+        <div><p class="kicker">Roster management</p><h2 id="conversionHeading">Position checker</h2></div>
+        <a class="outline-button" href="?page=rules&amp;topic=depth">Depth chart rules ↗</a>
+      </div>
+      <p class="helper-text">Choose a current position to see its listed destinations. Every requirement must be met. For an unlisted move, contact a commissioner.</p>
+      <div class="conversion-layout">
+        <div class="conversion-form">
+          <div class="position-pair">
+            <label>Current position<select id="moveFrom"></select></label>
+            <label>New position<select id="moveTo"></select></label>
+          </div>
+          <div id="ratings"></div>
+          <div class="conversion-links"><button type="button" id="resetMove" class="button secondary">Reset player</button>
+            <a id="conversionReference" href="?page=rules&amp;topic=offense">View chart ↗</a></div>
+        </div>
+        <div id="moveResult" role="status" aria-live="polite" aria-atomic="true"></div>
+      </div>
+      <p class="clearance-note"><strong>League clearance is required.</strong> Submit your request in Training Facility → Conversions. Wait for clearance before changing the position in Madden. The depth chart rules still apply.</p>
     </section>
 
     <section id="live" class="panel" data-page="live" aria-labelledby="liveHeading">
@@ -83,17 +151,21 @@
     <section id="ability-guide" class="panel ability-guide" data-page="ability" aria-labelledby="abilityGuideHeading">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">FLOCKVILLE FIELD GUIDE</p>
           <h2 id="abilityGuideHeading">Madden 27 Ability Chart</h2>
-          <p class="helper-text">Find the right ability for your player. Choose a position, search any requirement, and open an entry for its full silver, gold, and chart notes.</p>
+          <p class="helper-text">Search all requirements. Open a result for silver and gold thresholds.</p>
         </div>
-        <span class="ability-count-badge">Loading chart…</span>
+        <div class="chart-intro"><span class="ability-count-badge">Loading chart…</span><button class="jump-matches" id="abilityJump" type="button">View matches ↓</button></div>
       </div>
       <div class="ability-toolbar">
         <label>
           <span>Search abilities</span>
-          <input id="abilitySearch" type="search" placeholder="Ability, rating, archetype…" autocomplete="off" />
+          <input id="abilitySearch" type="search" placeholder="Ability, rating, archetype…" enterkeyhint="search" autocomplete="off" />
         </label>
+        <label>League status<select id="abilityPolicy">
+          <option value="">All abilities</option><option value="banned">Banned in Flockville</option>
+          <option value="limited">Subject to a cap</option><option value="line">Line restrictions</option>
+          <option value="exclude">Hide banned abilities</option>
+        </select></label>
         <label>
           <span>Position</span>
           <select id="abilityPosition"><option value="">All positions</option></select>
@@ -104,6 +176,7 @@
         </label>
         <button id="clearAbilityFilters" class="button secondary" type="button">Clear filters</button>
       </div>
+      <p class="league-policy">No stacking. Submit abilities in your team’s thread before kickoff. <a href="?page=rules&amp;topic=abilities">Ability limits and bans</a></p>
       <div id="abilityPositionNav" class="ability-position-nav" role="group" aria-label="Quick position filters"></div>
       <div class="button-row hub-guide-tools">
         <label class="check-label"><input id="abilityFavoritesOnly" type="checkbox" /> Favorites only</label>
@@ -287,12 +360,32 @@
       <div>
         <p class="eyebrow">STEP 2 · TRANSPARENCY</p>
         <h2>Lottery Odds Breakdown</h2>
-        <p class="helper-text">See each team's exact weighted entries and chance to win so everyone can verify the draw setup is fair.</p>
+        <p class="helper-text">Review the first open pick. Filters only change the rows you see. The full draw pool and odds stay the same.</p>
       </div>
+      <div class="odds-controls" id="oddsControls" hidden>
+        <label>Find a team or pick owner<input type="search" id="oddsSearch" placeholder="Search teams and owners" autocomplete="off"></label>
+        <label>Show<select id="oddsFilter"><option value="">All entries</option><option value="eligible">Eligible for first draw</option><option value="protected">On cooldown</option><option value="locked">CPU locked</option><option value="traded">Traded picks</option></select></label>
+        <button type="button" id="clearOdds" class="button secondary">Clear filters</button>
+      </div>
+      <p id="oddsMatches" role="status" class="helper-text" hidden></p>
       <div id="lotteryTransparency" class="lottery-transparency"></div>
     </section>
 
     <section id="draw" class="panel draw-panel" data-page="lottery">
+      <div class="draw-public" id="lotteryMembers" hidden>
+        <p class="kicker">Draft night</p><h2>Draft lottery</h2>
+        <p>Watch the picks as the commissioner reveals them or look up previous seasons. Only commissioners can run the draw.</p>
+        <div class="feature-links"><a class="gold-button" href="?page=live">Watch live</a><a class="outline-button" href="?page=results">Latest results</a><a class="outline-button" href="?page=history">Search history</a></div>
+        <h3 class="hub-heading">How the odds work</h3>
+        <div id="sampleTiers" class="ball-tiers"></div>
+        <div class="odds-example">
+          <label for="exampleTeams">Try different lottery sizes</label>
+          <select id="exampleTeams"></select>
+          <output id="exampleTotals" for="exampleTeams"></output>
+        </div>
+        <p class="helper-text">This example shows the first pick before locks and protections. CPU-locked slots stay fixed and receive zero balls. Active protections affect eligibility. A traded pick keeps its original team’s odds.</p>
+        <a href="?page=help">Read the full draw process →</a>
+      </div>
       <div class="section-heading">
         <div>
           <p class="eyebrow">STEP 3 · LIVE DRAW</p>
@@ -681,7 +774,7 @@
     </section>
 
     <footer>
-      <img src="assets/flockville-lettering.png" alt="Flockville lettering logo" />
+      <img class="footer-wings" src="assets/league/wings.webp" width="1600" height="208" loading="lazy" alt="Flockville raven crest" />
       <p>No Cheese. Just Ball.</p>
     </footer>
   </main>
@@ -716,7 +809,9 @@
   <script src="lottery-team-branding.js"></script>
   <script src="lottery-ball-sim.js"></script>
   <script src="lottery-stage-3d.js"></script>
+  <script src="league-rules.js"></script>
   <script src="app.js"></script>
+  <script src="league-guide.js"></script>
   <script src="league-hub.js"></script>
   <script src="history-browser.js"></script>
 </body>

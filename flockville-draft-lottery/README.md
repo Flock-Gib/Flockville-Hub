@@ -1,6 +1,20 @@
 # FLOCKVILLE HUB
 
-The Flockville Madden League hub includes a public league dashboard, ability guide, draft lottery and searchable Supabase archive.
+The Flockville Madden League hub includes a public dashboard, searchable handbook, position conversion checker, ability guide, draft lottery and Supabase archive.
+
+## Game-day tools
+
+- **Home** shows the league schedule, published updates, latest saved lottery and links to the most used tools. Use **Retry** if the dashboard is unavailable. Members can still check rules and player requirements without a Supabase response.
+- **League rules** opens at `?page=rules`. Search by keyword, choose a topic or open the matching page in the handbook. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
+- **Conversions** checks all requirements for each listed direction. For example, `?page=conversions&from=MIKE&to=LEDG` checks speed, strength, man coverage and zone coverage. Ratings stay in the browser. A passing check still requires league clearance.
+- **Ability Guide** keeps the original 360 chart entries. Filter by league status, including bans, limits and line restrictions. Share `?page=ability&policy=banned` for the banned chart entries. Coaching restrictions are in the handbook.
+- **Lottery** lets members explore base odds for 2–32 teams without writing to the league setup. Commissioners can search by team or pick owner and filter the odds table. All percentages use the entire eligible pool for the first open pick. A CPU lock reserves its slot.
+
+### Keeping the handbook current
+
+Edit `league-rules.js` for rule text, eligibility thresholds and ability restrictions. The chart and checker use the same directional moves. Each rating is a whole number. A positive threshold is an inclusive minimum and a negative threshold encodes an inclusive maximum. For example, `SPD: -89` means speed below 90. Approval flags are directional.
+
+Replace `assets/league/handbook.pdf` and `assets/league/quick-reference.pdf` when publishing new league documents. Check the topic page numbers and update `league-rules.test.js` with any changed thresholds. The bundled fonts and their licenses are in `assets/fonts/`. This update requires no change to an existing Supabase schema or sign-in configuration.
 
 ## Features
 
@@ -17,7 +31,7 @@ The Flockville Madden League hub includes a public league dashboard, ability gui
 - Trade list builder with Discord-ready copy export
 - **Required trades** — after each draw the app lists ordered pick swaps needed to turn the pre-lottery ownership order into the lottery ownership order; one click adds them to the trade list
 - **Past Lotteries** — every completed lottery is saved by season year (date run, final order, odds, required trades) with view/delete per year and history JSON export/import
-- **Guided layout** — separate Home, Ability Guide, Lottery, Results, History, Watch live and How it works pages, a step-by-step flow tracker, a per-team odds table, and result cards showing pre-lottery slot and movement
+- **Guided layout** — separate Home, League rules, Conversions, Ability Guide, Lottery, Results, History, Watch live and How it works pages, a step-by-step flow tracker, a per-team odds table, and result cards showing pre-lottery slot and movement
 - **Enhanced trade cards** — each card shows from/to teams, assets, notes, timestamp, and manual/auto-generated badge
 - **Lottery history** — full draw order per finalized season, linked to the rule version in effect
 - **Season Discord export** — copy any individual season as a Discord announcement; copy all seasons at once
@@ -55,31 +69,19 @@ Mobile previews also cover the [guide](assets/previews/guide-mobile.jpg) and [pr
 
 ## Run Locally
 
-Use a small local server (Python 3):
+From the repository root, start a local static server with Python 3.
 
 ```bash
-python -m http.server 8000
+python3 -m http.server 8000 --directory flockville-draft-lottery
 ```
 
-Then visit:
+Open [the hub](http://localhost:8000/). Use localhost or HTTPS for reliable Web Crypto support. Every JSON export includes a SHA-256 checksum. If Web Crypto is unavailable, the app reports an error and stops the export.
 
-```text
-http://localhost:8000
-```
+## Publishing
 
-Opening `index.html` directly may allow basic use, but use **HTTPS or localhost** for reliable Web Crypto support. Every JSON export generates a SHA-256 checksum. If Web Crypto is unavailable, export fails with an explicit error rather than producing unchecked JSON.
+Serve `flockville-draft-lottery/` as the static site directory. No build command is required. Keep the existing hosting path and Supabase redirect URLs when updating an existing site. On a host serving the repository root, open `/flockville-draft-lottery/`. The site uses relative URLs for scripts, artwork, fonts and PDFs.
 
-## Publish with GitHub Pages
-
-1. Create a new GitHub repository.
-2. Upload all files from this project.
-3. Open **Settings**.
-4. Select **Pages**.
-5. Under **Build and deployment**, choose **Deploy from a branch**.
-6. Choose the `main` branch and `/root`.
-7. Save.
-
-GitHub will provide a public website address.
+Before publishing, run the checks below. Verify Home, both PDF links, the ability filters and Watch live in member view. Sign in to a test project for any checks that write data.
 
 ## How Pick Trading Works
 
@@ -104,7 +106,7 @@ On a configured site, visitors and signed-in non-admins have a **member view**: 
 
 Use **Favorite** on any entry, then **Favorites only** to show your shortlist. Favorites are saved only in this browser, not in your account; a shared favorites-only URL uses the recipient's own favorites. Select **Compare** on up to three abilities to see all nine chart fields side by side, including complete requirements and notes. Comparison selection lasts until reload or removal.
 
-**Share these filters** copies a URL containing search, position, type, sorting and favorites-only mode. If clipboard access is unavailable, copy the displayed URL manually. Filters survive page navigation and browser back/forward. Clearing filters preserves favorites.
+**Share these filters** copies a URL containing search, position, type, league status, sorting and favorites-only mode. If clipboard access is unavailable, copy the displayed URL manually. Filters survive page navigation and browser back/forward. Clearing filters preserves favorites.
 
 ### Shared draft-night broadcast
 
@@ -343,6 +345,8 @@ npm run test:browser
 On Linux, use `npx playwright install --with-deps chromium` if browser system dependencies are missing. Python 3 is required for the browser suite's configured static web server. Playwright runs desktop (1280px) and mobile (390px) projects. The Node baseline can also run directly with `node --test flockville-draft-lottery/*.test.js`. Verify the UI manually using the following checklist:
 
 The database regression uses an isolated, in-memory PostgreSQL-compatible PGlite instance with stubbed Supabase roles/Auth. It checks repeat-safe migrations, preserved data/admins, public versus private access, baseline/before/after snapshots, immutable finalized results, correction reasons and live-room integrity. It never connects to or modifies the production Supabase project. For reliable software-rendered WebGL coverage on resource-limited hosts, run `npx playwright test browser-tests/stage-3d.spec.js --project=desktop --workers=1` separately from the other browser files.
+
+The game-day suite covers dashboard recovery, the handbook and PDFs, conversion and approval thresholds, ability filter links, member odds and unchanged seeded draws after filtering. Run it with `npx playwright test browser-tests/game-day.spec.js`.
 
 The layout suite additionally checks 1920px, 768px, and 375px widths and attaches full-page screenshots to its test results for visual review. It checks panel/card overflow, touch-target sizing, centered dialogs, keyboard focus, Chromium accessibility-tree control names, reduced motion, and representative text/control contrast. These checks supplement, rather than replace, manual screen-reader and visual review. Run just these checks with `npx playwright test browser-tests/layout.spec.js`.
 

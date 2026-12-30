@@ -4,6 +4,7 @@
   const correctionKey = "flockvilleHistoryCorrections";
   let dashboard = null;
   let dashboardLoaded = false;
+  let dashboardLoading = false;
   let pollTimer;
   let polling = false;
   let lastBroadcast = null;
@@ -52,6 +53,7 @@
       if ($(id)?.open) $(id).close();
     });
     $("memberNotice").hidden = admin;
+    $("lotteryMembers").hidden = admin;
     const years = lotteryHistory.getSortedYears(state.lotteryHistory);
     const latest = state.lotteryHistory[years[0]];
     $("memberResults").hidden = admin;
@@ -59,10 +61,11 @@
       ? `<h3>Latest saved lottery · ${latest.year}</h3>${pendingCloudYears.has(String(latest.year)) ? '<p class="helper-text">Browser-only changes: this result has not been confirmed in Supabase.</p>' : ""}${buildHistoryDetailMarkup(latest)}`
       : '<p class="helper-text">No saved results are available. Visit History or Watch live for updates.</p>';
     $("homeStats").innerHTML = [
-      ["Current season", dashboard?.season_year || state.seasonYear],
-      ["Latest saved lottery", latest ? `${latest.year} · #1 ${latest.finalOrder[0].team}` : "No history available yet"],
+      ["Current season", dashboard?.season_year || (admin ? state.seasonYear : "To be announced")],
+      ["Advance schedule", "Mon / Wed / Fri · 10 PM EST"],
+      ["Latest saved lottery", latest ? `${latest.year} · #1 ${latest.finalOrder[0].team}` : "No results yet"],
       ["League archive", `${years.length} saved season${years.length === 1 ? "" : "s"}`],
-    ].map(([label, value]) => `<article class="hub-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></article>`).join("");
+    ].map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
     const announcements = String(dashboard?.announcements || "").split("\n").map((line) => line.trim()).filter(Boolean);
     $("homeAnnouncements").innerHTML = announcements.length
       ? `<ul>${announcements.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
@@ -70,7 +73,7 @@
     $("homeEvent").textContent = dashboard?.event_title
       ? `${dashboard.event_title}${dashboard.event_at ? ` · ${new Date(dashboard.event_at).toLocaleString()}` : " · Time to be announced"}`
       : "No upcoming event has been published.";
-    if (!client?.isConfigured()) $("hubStatus").textContent = "Local mode: configure Supabase to share league news and live draws.";
+    if (!client?.isConfigured()) $("hubStatus").textContent = "Local mode. League updates require a Supabase connection.";
   }
 
   function fillEditor() {
@@ -84,17 +87,29 @@
 
   async function loadDashboard() {
     if (!client?.isConfigured()) { render(); fillEditor(); return; }
+    if (dashboardLoading) return;
+    dashboardLoading = true;
+    $("hubRetry").hidden = true;
+    $("hubStatus").textContent = "Loading league updates…";
+    $("hubSaveBtn").disabled = true;
     try {
       dashboard = await client.loadDashboard();
       dashboardLoaded = true;
-      $("hubStatus").textContent = dashboard ? "League dashboard connected." : "Commissioners can publish the current season, news and next event here.";
+      $("hubStatus").textContent = dashboard ? "League dashboard connected." : "Waiting for a commissioner update.";
       fillEditor();
       render();
     } catch (error) {
-      $("hubStatus").textContent = `League dashboard unavailable: ${error.message} If upgrading, run the updated supabase/schema.sql. History and local data remain available.`;
+      $("hubRetry").hidden = false;
+      $("hubStatus").textContent = /\(404\)|PGRST205/.test(error.message)
+        ? "League dashboard unavailable. Commissioners can run the updated supabase/schema.sql."
+        : "Can’t reach the league dashboard. Rules and tools are still available.";
+    } finally {
+      dashboardLoading = false;
+      $("hubSaveBtn").disabled = false;
     }
   }
 
+  $("hubRetry").addEventListener("click", loadDashboard);
   $("hubSaveBtn").addEventListener("click", async () => {
     if (!isCommissioner() || !client?.isConfigured()) {
       $("hubStatus").textContent = "Sign in to a configured Supabase project as a league admin to publish.";
@@ -114,6 +129,7 @@
         event_title: title, event_at: time ? new Date(time).toISOString() : null,
       });
       dashboardLoaded = true;
+      $("hubRetry").hidden = true;
       render();
       $("hubStatus").textContent = "League dashboard saved to Supabase and confirmed.";
     } catch (error) {

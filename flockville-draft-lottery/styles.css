@@ -1,4 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&display=swap');
+@font-face {
+  font-family: "Oswald";
+  src: url("assets/fonts/oswald.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -65,6 +70,8 @@ button {
 }
 
 body[data-page="home"] .app-shell > section:not([data-page="home"]),
+body[data-page="rules"] .app-shell > section:not([data-page="rules"]),
+body[data-page="conversions"] .app-shell > section:not([data-page="conversions"]),
 body[data-page="live"] .app-shell > section:not([data-page="live"]),
 body[data-page="ability"] .app-shell > section:not([data-page="ability"]),
 body[data-page="lottery"] .app-shell > section:not([data-page="lottery"]),
