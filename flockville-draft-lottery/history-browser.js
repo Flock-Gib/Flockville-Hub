@@ -107,7 +107,7 @@
         return;
       }
       if (!available.length) {
-        summary.textContent = "No saved seasons yet.";
+        summary.textContent = archiveNotice() || "No saved seasons yet.";
         return;
       }
       if (!query.value.trim()) {
@@ -144,7 +144,7 @@
       compare.value = available.includes(selected) ? selected : "";
       compare.disabled = !available.length;
       if (!available.length) {
-        comparison.textContent = "No saved seasons to compare.";
+        comparison.textContent = archiveNotice() || "No saved seasons to compare.";
       } else if (!current.value) {
         comparison.textContent = "Select a season above to compare. Archived seasons may need to be shown.";
       } else if (!compare.value) {
@@ -167,6 +167,7 @@
     byId("showArchivedToggle")?.addEventListener("change", renderAll);
     document.addEventListener("hub:render", renderAll);
     document.addEventListener("hub:navigate", renderAll);
+    window.addEventListener("hub:archive", renderAll);
     window.addEventListener("hub:render", renderAll);
     window.addEventListener("hub:navigate", renderAll);
     renderAll();

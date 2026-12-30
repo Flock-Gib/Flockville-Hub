@@ -46,6 +46,12 @@
     }
   }, true);
 
+  // A public refresh must never trigger an authenticated save or a local merge prompt.
+  function canRetryArchive() {
+    return client?.isConfigured() && !client.isAuthenticated() && archiveReadState === "failed"
+      && !Object.keys(state.lotteryHistory).length;
+  }
+
   function render() {
     const admin = isCommissioner();
     document.body.dataset.commissioner = String(admin);
@@ -56,23 +62,30 @@
     $("lotteryMembers").hidden = admin;
     const years = lotteryHistory.getSortedYears(state.lotteryHistory);
     const latest = state.lotteryHistory[years[0]];
+    const archive = archiveNotice();
+    const news = client?.isConfigured() && !dashboardLoaded
+      ? (dashboardLoading ? "Loading…" : "Temporarily unavailable") : "";
+    $("hubRetry").hidden = dashboardLoading || (!news && !canRetryArchive());
+    $("hubRetry").textContent = !news && canRetryArchive() ? "Retry archive" : "Retry";
     $("memberResults").hidden = admin;
     if (!admin) $("memberResults").innerHTML = latest
       ? `<h3>Latest saved lottery · ${latest.year}</h3>${pendingCloudYears.has(String(latest.year)) ? '<p class="helper-text">Browser-only changes: this result has not been confirmed in Supabase.</p>' : ""}${buildHistoryDetailMarkup(latest)}`
-      : '<p class="helper-text">No saved results are available. Visit History or Watch live for updates.</p>';
+      : archive ? `<p class="helper-text">${archive} · <a href="?page=history#cloudHistoryHeading">Check history</a></p>`
+        : '<p class="helper-text">No saved results are available. Visit History or Watch live for updates.</p>';
     $("homeStats").innerHTML = [
-      ["Current season", dashboard?.season_year || (admin ? state.seasonYear : "To be announced")],
+      ["Current season", dashboard?.season_year || (admin ? state.seasonYear : news || "To be announced")],
       ["Advance schedule", "Mon / Wed / Fri · 10 PM EST"],
-      ["Latest saved lottery", latest ? `${latest.year} · #1 ${latest.finalOrder[0].team}` : "No results yet"],
-      ["League archive", `${years.length} saved season${years.length === 1 ? "" : "s"}`],
+      ["Latest saved lottery", latest ? `${latest.year} · #1 ${latest.finalOrder[0].team}` : archive || "No results yet"],
+      [archive && years.length ? "Saved on this device" : "League archive",
+        !years.length && archive ? archive : `${years.length} saved season${years.length === 1 ? "" : "s"}`],
     ].map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
     const announcements = String(dashboard?.announcements || "").split("\n").map((line) => line.trim()).filter(Boolean);
     $("homeAnnouncements").innerHTML = announcements.length
       ? `<ul>${announcements.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
-      : '<p class="helper-text">No league announcements have been published yet.</p>';
+      : `<p class="helper-text">${news || "No league announcements have been published yet."}</p>`;
     $("homeEvent").textContent = dashboard?.event_title
       ? `${dashboard.event_title}${dashboard.event_at ? ` · ${new Date(dashboard.event_at).toLocaleString()}` : " · Time to be announced"}`
-      : "No upcoming event has been published.";
+      : news || "No upcoming event has been published.";
     if (!client?.isConfigured()) $("hubStatus").textContent = "Local mode. League updates require a Supabase connection.";
   }
 
@@ -89,7 +102,7 @@
     if (!client?.isConfigured()) { render(); fillEditor(); return; }
     if (dashboardLoading) return;
     dashboardLoading = true;
-    $("hubRetry").hidden = true;
+    render();
     $("hubStatus").textContent = "Loading league updates…";
     $("hubSaveBtn").disabled = true;
     try {
@@ -97,19 +110,21 @@
       dashboardLoaded = true;
       $("hubStatus").textContent = dashboard ? "League dashboard connected." : "Waiting for a commissioner update.";
       fillEditor();
-      render();
     } catch (error) {
-      $("hubRetry").hidden = false;
       $("hubStatus").textContent = /\(404\)|PGRST205/.test(error.message)
         ? "League dashboard unavailable. Commissioners can run the updated supabase/schema.sql."
         : "Can’t reach the league dashboard. Rules and tools are still available.";
     } finally {
       dashboardLoading = false;
       $("hubSaveBtn").disabled = false;
+      render();
     }
   }
 
-  $("hubRetry").addEventListener("click", loadDashboard);
+  $("hubRetry").addEventListener("click", () => {
+    if (canRetryArchive()) loadSupabaseHistory();
+    if (!dashboardLoaded) loadDashboard();
+  });
   $("hubSaveBtn").addEventListener("click", async () => {
     if (!isCommissioner() || !client?.isConfigured()) {
       $("hubStatus").textContent = "Sign in to a configured Supabase project as a league admin to publish.";
@@ -129,7 +144,6 @@
         event_title: title, event_at: time ? new Date(time).toISOString() : null,
       });
       dashboardLoaded = true;
-      $("hubRetry").hidden = true;
       render();
       $("hubStatus").textContent = "League dashboard saved to Supabase and confirmed.";
     } catch (error) {

@@ -168,6 +168,16 @@ let abilityChartReady = false;
 let checksumWarning = "";
 let suppressCloudSync = false;
 let cloudHistoryReady = false;
+// Public reads are independent of a commissioner's permission to publish.
+let archiveReadState = "loading";
+function archiveNotice() {
+  if (!supabaseHistoryClient?.isConfigured() || archiveReadState === "ready") return "";
+  return archiveReadState === "loading" ? "Loading archive…" : "Archive unavailable";
+}
+function setArchiveReadState(status) {
+  archiveReadState = status;
+  globalThis.dispatchEvent?.(new CustomEvent("hub:archive"));
+}
 let cloudAccessVerified = false;
 let cloudLoadRun = null;
 let cloudSyncRun = null;
@@ -812,6 +822,7 @@ function describeCloudLoad({ yearCount, merge, retainedConflicts, signedIn, admi
 }
 
 async function runSupabaseHistoryLoad({ manual = false } = {}) {
+  setArchiveReadState("loading");
   const signedIn = supabaseHistoryClient.isAuthenticated();
   cloudAccessVerified = false;
   cloudHistoryReady = false;
@@ -874,6 +885,7 @@ async function runSupabaseHistoryLoad({ manual = false } = {}) {
     }
     const retainedConflicts = conflicts - merge.replaced + protectedConflicts;
     cloudHistoryReady = admin && retainedConflicts === 0;
+    setArchiveReadState("ready");
     setSupabaseStatus(describeCloudLoad({
       yearCount: Object.keys(remote).length, merge, retainedConflicts, signedIn, admin, adminError,
     }));
@@ -883,6 +895,7 @@ async function runSupabaseHistoryLoad({ manual = false } = {}) {
   } catch (error) {
     cloudAccessVerified = false;
     cloudHistoryReady = false;
+    setArchiveReadState("failed");
     updateSupabaseButtons();
     setSupabaseStatus(`Could not load cloud history: ${error.message}`);
     if (manual) showToast(error.message);

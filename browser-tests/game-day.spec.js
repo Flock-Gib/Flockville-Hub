@@ -17,6 +17,8 @@ test("public dashboard can retry, reach league tools and open both current PDFs"
   await page.goto("/");
   await expect(page.locator("#hubRetry")).toBeVisible();
   await expect(page.locator("#hubStatus")).toContainText("Can’t reach");
+  await expect(page.locator("#homeAnnouncements")).toContainText("Temporarily unavailable");
+  await expect(page.locator("#homeEvent")).toContainText("Temporarily unavailable");
   outage = false;
   await page.locator("#hubRetry").click();
   await expect(page.locator("#homeAnnouncements")).toContainText("Practice at 8");
@@ -162,4 +164,33 @@ test("odds finder respects CPU locks and never changes the draw or weight denomi
   await expect(page.locator("#lotteryTransparency tbody tr")).toHaveCount(8);
   expect(await page.evaluate(()=>runLotteryCalculation(createSeededRandom("unchanged")).map(r=>r.team))).toEqual(before);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(page.viewportSize().width);
+});
+
+test("a failed archive read is distinct from an empty archive and can recover without a dashboard reload", async ({page}) => {
+  let unavailable = true;
+  let dashboardRequests = 0;
+  await page.route("https://*.supabase.co/**", route => {
+    expect(route.request().method()).toBe("GET");
+    if (route.request().url().includes("/flockville_dashboard?")) {
+      dashboardRequests++;
+      return route.fulfill({json:[{season_year:2027,announcements:"Week 1", event_at:null,event_title:null}]});
+    }
+    return unavailable ? route.fulfill({status:503,body:"Unavailable"}) : route.fulfill({json:[]});
+  });
+  await page.goto("/");
+  await expect(page.locator("#homeStats")).toContainText("Archive unavailable");
+  await expect(page.locator("#homeStats")).not.toContainText("0 saved seasons");
+  await expect(page.locator("#homeAnnouncements")).toContainText("Week 1");
+  await page.locator('.site-nav a[href="?page=history"]').click();
+  await expect(page.locator("#historySearchSummary")).toHaveText("Archive unavailable");
+  await page.locator('.site-nav a[href="?page=results"]').click();
+  await expect(page.locator("#memberResults")).toContainText("Archive unavailable");
+  await page.locator('.site-nav a[href="?page=home"]').click();
+  unavailable = false;
+  await page.getByRole("button",{name:"Retry archive"}).click();
+  await expect(page.locator("#hubRetry")).toBeHidden();
+  await expect(page.locator("#homeStats")).toContainText("0 saved seasons");
+  expect(dashboardRequests).toBe(1);
+  await page.locator('.site-nav a[href="?page=history"]').click();
+  await expect(page.locator("#historySearchSummary")).toContainText("No saved seasons yet.");
 });
