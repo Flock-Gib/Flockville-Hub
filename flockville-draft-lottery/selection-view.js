@@ -20,7 +20,7 @@
     published = order.names;
     $("selUpdated").textContent = published.length ? "Published " + fmt(order.published_at) : "";
     $("selNames").innerHTML = orderList(published) || `<div class="sel-empty">
-      <img src="assets/league/crest.webp" width="88" height="88" alt="">
+      <img src="assets/flockville-energy-logo.png" width="132" height="88" alt="">
       <h4>Waiting for the draw</h4>
       <p>The commissioner will post the selection order here. Refresh to check for an update.</p></div>`;
     $("selCopy").hidden = !published.length;
@@ -139,7 +139,7 @@
     return `<div class="sel-connect">
       <label>Server<select id="selServer">${option("","Choose a server",discord.guild||"")}${discord.servers.map(t=>option(t.id,t.name,discord.guild)).join("")}</select></label>
       ${discord.role?`<div class="sel-role">League role <b>${esc(discord.role.name)}</b></div>`:""}
-      <button type="button" data-do="sync" class="sel-gold" ${discord.role?"":"disabled"}>Sync role</button>
+      <button type="button" data-do="sync" class="sel-primary" ${discord.role?"":"disabled"}>Sync role</button>
       ${install}
       ${button("servers","Refresh servers")}</div>`;
   }

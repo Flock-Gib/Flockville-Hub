@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Flockville’s Madden 27 league rules, position conversions, ability guide, live draft lottery and history." />
   <title>FLOCKVILLE HUB | Ability Guide &amp; Draft Lottery</title>
-  <link rel="icon" href="assets/league/crest.webp" type="image/webp" />
+  <link rel="icon" href="assets/flockville-energy-logo.png" type="image/png" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="league.css" />
   <link rel="stylesheet" href="selection.css" />
@@ -20,9 +20,8 @@
             <source media="(prefers-reduced-motion: reduce)" srcset="assets/flockville-energy-logo.png" />
             <img class="hero-logo" src="assets/flockville-energy-logo.gif" width="508" height="337" alt="Flockville purple raven shield logo" />
           </picture>
-          <span class="home-crest" aria-hidden="true"></span>
         </a>
-        <button class="logo-motion-toggle" type="button" aria-pressed="false">Pause logo animation</button>
+        <button class="logo-motion-toggle" type="button" title="Pause logo animation" aria-pressed="false">Pause logo animation</button>
       </div>
       <h1>FLOCKVILLE <span>HUB</span></h1>
       <div class="hero-actions">
@@ -49,21 +48,34 @@
       <a href="?page=live" class="live-link"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 1 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>Watch live</a>
     </nav>
     <section id="home" data-page="home" aria-labelledby="homeHeading">
-      <div class="home-feature">
-        <p class="kicker">Flockville LLC <i></i> Madden 27</p>
-        <h2 id="homeHeading">Welcome to <br>the <em>Flock</em></h2>
-        <div class="feature-links">
-          <a href="https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="gold-button">Live handbook <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6M13 4h7v7m0-7L9 15"/></svg></a>
-          <a href="?page=rules" class="outline-button">Search rules <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
-        </div>
-      </div>
-      <div id="homeStats" aria-label="League overview"></div>
       <div class="home-layout">
+        <div class="home-lead">
+          <div class="home-feature">
+            <p class="kicker">Flockville LLC <i></i> Madden 27</p>
+            <h2 id="homeHeading">Welcome to <br>the <em>Flock</em></h2>
+            <div class="feature-links">
+              <a href="https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="brand-button">Live handbook <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6M13 4h7v7m0-7L9 15"/></svg></a>
+              <a href="?page=rules" class="outline-button">Search rules <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+              <a class="discord-invite" href="https://discord.gg/flockville" target="_blank" rel="noopener noreferrer" aria-label="Join Discord" title="Join Discord">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M20.3 4.4A19 19 0 0 0 15.6 3l-.7 1.5a17 17 0 0 0-5.8 0L8.4 3a19 19 0 0 0-4.7 1.4C1.1 8.2 0 12 .2 16.9a19 19 0 0 0 5.9 3l1.3-2a11 11 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4a11 11 0 0 1-2 1l1.3 2a19 19 0 0 0 5.9-3C24 12 22.9 8.2 20.3 4.4ZM8.1 14.9c-1.2 0-2.1-1.1-2.1-2.5S6.9 10 8.1 10s2.2 1.1 2.2 2.4-.9 2.5-2.2 2.5Zm7.8 0c-1.3 0-2.2-1.1-2.2-2.5s1-2.4 2.2-2.4 2.1 1.1 2.1 2.4-.9 2.5-2.1 2.5Z"/></svg>
+                <span>Join Discord</span>
+              </a>
+            </div>
+          </div>
+          <div id="homeStats" aria-label="League overview"></div>
+        </div>
+        <aside id="homeDiscord" aria-label="Flockville Discord"></aside>
+        <template id="discordTemplate">
+          <iframe title="Flockville Discord server" src="https://discord.com/widget?id=715769614730133575&amp;theme=dark"
+            width="350" height="500" loading="lazy" referrerpolicy="no-referrer"
+            allowtransparency="true" frameborder="0"
+            sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
+        </template>
         <div class="tools-list">
           <h3 class="hub-heading">League tools</h3>
           <a href="?page=ability">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
-            <span><strong>Ability guide</strong><small>Check limits, compare ratings and save favorites.</small></span>
+            <span><strong>Ability guide</strong><small>Compare ratings and check ability limits.</small></span>
           </a>
           <a href="?page=selection">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
@@ -71,15 +83,19 @@
           </a>
           <a href="?page=conversions">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
-            <span><strong>Position checker</strong><small>Check player ratings and approval requirements.</small></span>
+            <span><strong>Position checker</strong><small>Check ratings and conversion rules.</small></span>
           </a>
           <a href="?page=lottery">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
-            <span><strong>Draft lottery</strong><small>Review the odds or watch draft night live.</small></span>
+            <span><strong>Draft lottery</strong><small>Review the odds for each pick.</small></span>
           </a>
           <a href="?page=history">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
             <span><strong>League history</strong><small>Find previous picks and compare seasons.</small></span>
+          </a>
+          <a href="?page=live">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>
+            <span><strong>Live broadcast</strong><small>Follow the draw pick by pick.</small></span>
           </a>
         </div>
         <div class="news-list">
@@ -109,7 +125,7 @@
         <div><p class="kicker">Flockville LLC · Madden 27</p><h2 id="selectionTitle">Team selection</h2></div>
         <div class="sel-actions">
           <button type="button" class="sel-secondary" id="selRefresh">Refresh</button>
-          <button type="button" class="sel-gold" id="selManage" hidden>Commissioner board</button>
+          <button type="button" class="sel-primary" id="selManage" hidden>Commissioner board</button>
         </div>
       </header>
       <div id="selPublic">
@@ -128,7 +144,7 @@
       <div class="section-heading">
         <div><p class="kicker">Madden 27</p><h2 id="rulesHeading">League rules</h2></div>
         <div class="feature-links">
-          <a class="gold-button" id="liveHandbook" href="https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Live handbook ↗</a>
+          <a class="brand-button" id="liveHandbook" href="https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing" target="_blank" rel="noopener noreferrer">Live handbook ↗</a>
           <a class="outline-button" href="assets/league/quick-reference.pdf" target="_blank" rel="noopener">Quick reference PDF ↗</a>
         </div>
       </div>
@@ -401,7 +417,7 @@
       <div class="draw-public" id="lotteryMembers" hidden>
         <p class="kicker">Draft night</p><h2>Draft lottery</h2>
         <p>Watch the picks as the commissioner reveals them or look up previous seasons. Only commissioners can run the draw.</p>
-        <div class="feature-links"><a class="gold-button" href="?page=live">Watch live</a><a class="outline-button" href="?page=results">Latest results</a><a class="outline-button" href="?page=history">Search history</a></div>
+        <div class="feature-links"><a class="brand-button" href="?page=live">Watch live</a><a class="outline-button" href="?page=results">Latest results</a><a class="outline-button" href="?page=history">Search history</a></div>
         <h3 class="hub-heading">How the odds work</h3>
         <div id="sampleTiers" class="ball-tiers"></div>
         <div class="odds-example">
@@ -800,7 +816,9 @@
     </section>
 
     <footer>
-      <img class="footer-wings" src="assets/league/wings.webp" width="1600" height="208" loading="lazy" alt="Flockville raven crest" />
+      <a href="?page=home" aria-label="Return to Flockville home">
+        <img src="assets/flockville-energy-logo.png" width="508" height="337" loading="lazy" alt="" />
+      </a>
       <p>No Cheese. Just Ball.</p>
     </footer>
   </main>

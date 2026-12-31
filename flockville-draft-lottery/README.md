@@ -103,6 +103,10 @@ Example:
 
 The root URL opens **Home**. Commissioners can publish the current season, announcements (one per line), and the next event. These updates are stored in Supabase and visible to everyone. Event times are entered and displayed in each viewer's local time zone.
 
+Home embeds the public Flockville Discord widget in dark mode. The direct **Join Discord** link works independently if the embed is blocked. Leaving Home unloads the widget. Neither the widget nor the invite needs a bot token or commissioner sign-in.
+
+The Hub and Full Guide share the purple raven logo, navigation and footer. Pausing the logo carries over between pages in the same tab. Visitors who prefer reduced motion see the matching still image.
+
 On a configured site, visitors and signed-in non-admins have a **member view**: public news, abilities, results, history and live broadcasts. Setup, draws, imports, corrections, trade administration and finalization are visible only after Supabase verifies commissioner access. Use **Commissioner sign-in** or **History → Supabase History**; existing email/password and email-link access still work. UI visibility is not the security boundary: database row-level security and admin-checked RPCs enforce write permissions. With Supabase unconfigured, existing local commissioner tools remain available.
 
 ### Team selection

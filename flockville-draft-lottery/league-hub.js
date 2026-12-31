@@ -306,8 +306,21 @@
       saveCorrections();
     },
   };
+  // Keep Discord independent of dashboard refreshes and off non-home routes.
+  function syncDiscordWidget() {
+    const host = $("homeDiscord");
+    if (!host) return;
+    if (document.body.dataset.page !== "home") {
+      host.replaceChildren();
+    } else if (!host.firstElementChild) {
+      host.append($("discordTemplate").content.cloneNode(true));
+    }
+  }
+
+  syncDiscordWidget();
   window.addEventListener("hub:render", render);
   window.addEventListener("hub:navigate", () => {
+    syncDiscordWidget();
     clearTimeout(pollTimer);
     if (document.body.dataset.page === "live") pollBroadcast();
     if (document.body.dataset.page === "home" && !dashboardLoaded) loadDashboard();
