@@ -25,15 +25,24 @@ export async function handleRoster(req, env, request=fetch) {
   const auth=req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return reply(401,{message:"Sign in again."});
   try {
-    // Call the existing admin check as this user. No service-role access.
-    const permission=await request(env.url+"/rest/v1/rpc/is_flockville_admin",{
-      method:"POST",headers:{apikey:env.key,Authorization:auth,"Content-Type":"application/json"},
-      body:"{}",signal:AbortSignal.timeout(6000),redirect:"error",
+    // Under the caller's JWT, selection_read only returns a row when
+    // is_flockville_admin() succeeds. Never fetch the private board itself.
+    const settings=await request(env.url+"/rest/v1/flockville_team_selection?id=eq.1&select=discord_role_id",{
+      headers:{apikey:env.key,Authorization:auth},
+      signal:AbortSignal.timeout(6000),redirect:"error",cache:"no-store",
     });
-    if (permission.status===401) return reply(401,{message:"Session expired."});
-    if (!permission.ok || await permission.json()!==true) return reply(403,{message:"Commissioner access required."});
+    if (settings.status===401) return reply(401,{message:"Session expired."});
+    if (!settings.ok && settings.status!==403) return reply(503,{message:"Could not load the league’s roster setting."});
+    const rows=settings.ok ? await settings.json() : [];
+    if (!Array.isArray(rows) || rows.length!==1) return reply(403,{message:"Commissioner access required."});
+    const role=rows[0].discord_role_id;
+    if (!snowflake(role)) return reply(409,{message:"The league’s Discord role has not been configured."});
     const body=await req.json().catch(()=>null);
     if (!["servers","roles","members"].includes(body?.action)) return reply(400,{message:"Invalid action."});
+    // A stale client may still send its previous selection. Never let
+    // client data choose the filter, even for an authorized commissioner.
+    if (body.role!==undefined && body.role!==role)
+      return reply(403,{message:"This roster is locked to the league role. Refresh Discord servers."});
     const token=env.token?.trim();
     if (!token) return reply(200,{configured:false});
     const get=path=>discord(path,token,request);
@@ -42,12 +51,13 @@ export async function handleRoster(req, env, request=fetch) {
       if (!me.bot || !snowflake(me.id)) throw new DiscordError("Check the Discord application token.");
       return reply(200,{configured:true,botId:me.id,servers:servers.map(({id,name})=>({id,name}))});
     }
-    const {guild,role}=body;
-    if (!snowflake(guild)) return reply(400,{message:"Select a Discord server."});
-    const roles=(await get("/guilds/"+guild+"/roles")).filter(r=>r.id!==guild&&!r.managed);
-    if(body.action==="roles") return reply(200,{roles:roles.map(({id,name})=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name))});
-    if(!snowflake(role)||!roles.some(r=>r.id===role)) return reply(400,{message:"Choose an existing member role."});
-    // Return only the selected role's human members. Resolve pagination
+    const {guild}=body;
+    if (!snowflake(guild) || guild===role) return reply(400,{message:"Select the league’s Discord server."});
+    // Recheck the role on every import. No name matching or all-members fallback.
+    const allowed=(await get("/guilds/"+guild+"/roles")).find(r=>r.id===role);
+    if (!allowed) return reply(409,{message:"The league role was not found on this server. Choose the Flockville server or check the role ID."});
+    if (body.action==="roles") return reply(200,{roles:[{id:role,name:allowed.name}]});
+    // Return only the configured role's human members. Resolve pagination
     // without converting snowflakes to unsafe JavaScript numbers.
     const members=new Map();
     let cursor="0";
@@ -58,7 +68,7 @@ export async function handleRoster(req, env, request=fetch) {
         const u=m.user;
         if(!snowflake(u?.id)) throw new DiscordError("Discord returned an incomplete roster. Try again.");
         if(BigInt(u.id)>BigInt(next)) next=u.id;
-        if(u.bot||u.system||m.pending||!m.roles.includes(role))continue;
+        if(u.bot||u.system||m.pending||!Array.isArray(m.roles)||!m.roles.includes(role))continue;
         members.set(u.id,{id:u.id,name:"@"+u.username+(u.discriminator && u.discriminator!=="0"?"#"+u.discriminator:"")});
       }
       if(chunk.length<1000) return reply(200,{members:[...members.values()].sort((a,b)=>a.name.localeCompare(b.name))});

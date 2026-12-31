@@ -16,6 +16,10 @@ test("only commissioners see or update the private roster; publication projects 
     await db.exec(`insert into public.flockville_admins values ('${id}');`);
     const dir=__dirname+"/migrations/";
     await db.exec(fs.readFileSync(dir+fs.readdirSync(dir).find(p=>p.endsWith("_flockville_selection.sql")),"utf8"));
+    await db.exec(fs.readFileSync(dir+fs.readdirSync(dir).find(p=>p.endsWith("_flockville_discord_role.sql")),"utf8"));
+    const role="123456789012345678";
+    const roleQuery="select discord_role_id from public.flockville_team_selection where id=1";
+    await db.query("update public.flockville_team_selection set discord_role_id=$1 where id=1",[role]);
     let b=selection.change(selection.empty(),"add",null,"Prior\nAmber\nBen\nCate\nDale");
     b.held=selection.teams.slice(0,28).map(t=>t.id);
     b.members[0].team="SEA";
@@ -27,12 +31,15 @@ test("only commissioners see or update the private roster; publication projects 
     const see=async()=> (await db.query("select * from public.flockville_team_order")).rows[0];
     await db.exec("set role anon");
     await assert.rejects(db.query("select board from public.flockville_team_selection"),/permission denied/);
+    await assert.rejects(db.query(roleQuery),/permission denied/);
     await assert.rejects(save(0,"save",b),/permission denied/);
     await db.exec("reset role;set role authenticated");
     assert.equal((await db.query("select * from public.flockville_team_selection")).rows.length,0);
     await assert.rejects(save(0,"save",b),/Commissioner access/);
     assert.equal((await db.query("update public.flockville_team_order set names='{x}' returning id")).rows.length,0);
     await db.exec(`select set_config('request.jwt.claim.sub','${id}',false)`);
+    assert.equal((await db.query(roleQuery)).rows[0].discord_role_id,role);
+    await assert.rejects(db.query("update public.flockville_team_selection set discord_role_id=null"),/permission denied/);
     assert.equal(await save(0,"save",b),1);
     assert.deepEqual((await see()).names,[]);
     await assert.rejects(save(0,"save",selection.empty()),/Another commissioner/);
@@ -48,6 +55,7 @@ test("only commissioners see or update the private roster; publication projects 
     assert.deepEqual((await see()).names,[]);
     assert.deepEqual((await db.query("select board from public.flockville_team_selection")).rows[0].board,b);
     assert.equal(await save(3,"reset"),4);
+    assert.equal((await db.query(roleQuery)).rows[0].discord_role_id,role);
     assert.deepEqual((await db.query("select board from public.flockville_team_selection")).rows[0].board,selection.empty());
   } finally { await db.close(); }
 });

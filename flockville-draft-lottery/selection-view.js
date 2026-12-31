@@ -127,22 +127,27 @@
       return `<div class="sel-hint"><b>Connect the league bot</b><ol>
         <li>In the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, create the Flockville bot. Enable Server Members Intent under Bot.</li>
         <li>Save its token as <code>FLOCKVILLE_DISCORD_TOKEN</code> in <a href="https://supabase.com/dashboard/project/ybortnssqkjvrzggmfeb/functions/secrets" target="_blank" rel="noopener">Edge Function Secrets</a>. Keep the token out of chat and the roster.</li>
-        <li>Reconnect here, install the bot on the league server and choose the role.</li></ol>
+        <li>Reconnect here, install the bot on the league server and refresh. The league role is already set.</li></ol>
         ${button("servers","Reconnect")}</div>`;
     }
     if (!discord.servers) return button("servers","Load Discord servers");
+    const install = `<a href="https://discord.com/oauth2/authorize?client_id=${esc(discord.botId)}&amp;scope=bot&amp;permissions=0" target="_blank" rel="noopener">Install bot</a>`;
+    if (!discord.servers.length) return `<div class="sel-hint">
+      <b>Connect the bot to Flockville</b>
+      <p>Install the bot on the league server, then refresh the server list.</p>
+      <div class="sel-connect">${install}${button("servers","Refresh servers")}</div></div>`;
     return `<div class="sel-connect">
-      <label>Server<select id="selServer">${option("","Choose a server","")}${discord.servers.map(t=>option(t.id,t.name,discord.guild)).join("")}</select></label>
-      <label>Role<select id="selRole" ${discord.roles?.length?"":"disabled"}>${option("","Choose a role","")}${(discord.roles||[]).map(t=>option(t.id,t.name,discord.role)).join("")}</select></label>
+      <label>Server<select id="selServer">${option("","Choose a server",discord.guild||"")}${discord.servers.map(t=>option(t.id,t.name,discord.guild)).join("")}</select></label>
+      ${discord.role?`<div class="sel-role">League role <b>${esc(discord.role.name)}</b></div>`:""}
       <button type="button" data-do="sync" class="sel-gold" ${discord.role?"":"disabled"}>Sync role</button>
-      <a href="https://discord.com/oauth2/authorize?client_id=${esc(discord.botId)}&amp;scope=bot&amp;permissions=0" target="_blank" rel="noopener">Install bot</a>
+      ${install}
       ${button("servers","Refresh servers")}</div>`;
   }
   function inputPanel() {
     const s = board.source;
     return `<div class="sel-panel sel-input">
       <div><h3>Discord roster</h3>
-        <p class="sel-muted">${s?`Last sync · ${esc(s.guildName)} / ${esc(s.roleName)} · ${esc(fmt(s.at))}`:"Select the role for members taking part in this draw."}</p>
+        <p class="sel-muted">${s?`Last sync · ${esc(s.guildName)} / ${esc(s.roleName)} · ${esc(fmt(s.at))}`:"Sync only members with the league role. The role is set automatically."}</p>
         ${discordPanel()}</div>
       <form id="selForm"><label for="selEntry">Add members manually</label>
         <textarea id="selEntry" rows="2" placeholder="One Discord name per line" autocomplete="off"></textarea>
@@ -275,19 +280,24 @@
         if (!valid(ticket)) return;
         discord=setup;
         const last=board.source?.guild;
-        if (last && setup.servers?.some(s=>s.id===last)) { action="roles"; guild=last; }
+        const server=setup.servers?.length===1 ? setup.servers[0] : setup.servers?.find(s=>s.id===last);
+        if (server) { action="roles"; guild=server.id; }
       }
       if (action==="roles") {
-        const data=guild ? await client.discordRoster("roles",guild) : {roles:[]};
-        if (!valid(ticket)) return;
-        if (data.configured===false) discord=data;
-        else Object.assign(discord,{guild, roles:data.roles,
-          role:data.roles.some(r=>r.id===board.source?.role)?board.source.role:""});
+        // Forget any previous match before checking another server.
+        Object.assign(discord,{guild,role:null});
+        if (guild) {
+          const data=await client.discordRoster("roles",guild);
+          if (!valid(ticket)) return;
+          if (data.configured===false) discord=data;
+          else if (data.roles?.length===1 && data.roles[0]?.id) discord.role=data.roles[0];
+          else throw new Error("Unable to verify the league role on this server. Refresh servers.");
+        }
       }
       if (action==="sync") {
         const server=discord.servers.find(s=>s.id===discord.guild);
-        const role=discord.roles.find(r=>r.id===discord.role);
-        if (!server || !role) throw new Error("Choose a server and a role.");
+        const role=discord.role;
+        if (!server || !role) throw new Error("Select the server with the league role.");
         const data=await client.discordRoster("members",server.id,role.id);
         if (!valid(ticket)) return;
         if (!data.members?.length) throw new Error("No eligible members found. The saved roster is unchanged.");
@@ -309,7 +319,6 @@
     if(!verified()||busy||!board)return;
     const field=e.target;
     if(field.id==="selServer")return connect("roles",field.value);
-    if(field.id==="selRole"){discord.role=field.value;renderPrivate();return;}
     if(field.id==="selTeamStatus"){teamStatus=field.value;renderTeams();return;}
     const row=field.closest("[data-member]");
     if(row && ["team","limit"].includes(field.dataset.do)){

@@ -2,13 +2,14 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const env={url:"https://db.test",key:"public",token:"server-only-test"};
 const guild="123456789012345678",role="222222222222222222";
-async function run(action, access, handler, options={}) {
+async function run(action, access, handler, options={}, input={role}, configuredRole=role) {
   const {handleRoster}=await import("./functions/flockville-discord/roster.mjs");
-  const init={method:"POST",headers: {Authorization:"Bearer test"},body:JSON.stringify({action,guild,role})};
+  const init={method:"POST",headers: {Authorization:"Bearer test"},body:JSON.stringify({action,guild,...input})};
   return handleRoster(new Request("https://app.test/",init),{...env,...options},async(url,init)=>{
     if(url.startsWith(env.url)){
       assert.equal(init.headers.Authorization,"Bearer test");
-      return Response.json(access);
+      assert.equal(url,env.url+"/rest/v1/flockville_team_selection?id=eq.1&select=discord_role_id");
+      return Response.json(access?[{discord_role_id:configuredRole}]:[]);
     }
     assert.equal(init.headers.Authorization,"Bot "+env.token);
     return handler(url);
@@ -24,6 +25,35 @@ test("Discord access fails closed and no token is shown",async()=>{
   const error=await run("roles",true,()=>new Response(env.token,{status:403}));
   assert.equal(error.status,502);
   assert.doesNotMatch(await error.text(),/server-only-test/);
+});
+test("the server locks imports to a single role and never falls back to all members",async()=>{
+  let calls=0;
+  for (const bad of ["222222222222222223",null,Number(role),[role],""]) {
+    const result=await run("members",true,()=>calls++,{},{role:bad});
+    assert.equal(result.status,403);
+  }
+  const missing=await run("members",true,()=>calls++,{},{},null);
+  assert.equal(missing.status,409);
+  assert.equal(calls,0);
+  const otherRole={id:"222222222222222223",name:"League"};
+  const list=await run("roles",true,()=>Response.json([otherRole,{id:role,name:"League",permissions:"0"}]),{},{});
+  assert.deepEqual(await list.json(),{roles:[{id:role,name:"League"}]});
+  const wrong=await run("members",true,url=>{
+    assert.equal(url.endsWith("/roles"),true);
+    return Response.json([otherRole]);
+  });
+  assert.equal(wrong.status,409);
+  const result=await run("members",true,url=>url.endsWith("/roles")?
+    Response.json([otherRole,{id:role,name:"Renamed"}]):
+    Response.json([
+      {user:{id:"333333333333333333",username:"match"},roles:[otherRole.id,role]},
+      {user:{id:"333333333333333334",username:"wrong"},roles:[otherRole.id]},
+      {user:{id:"333333333333333335",username:"bot",bot:true},roles:[role]},
+      {user:{id:"333333333333333336",username:"system",system:true},roles:[role]},
+      {user:{id:"333333333333333337",username:"pending"},roles:[role],pending:true},
+      {user:{id:"333333333333333338",username:"missing"}},
+    ]),{},{});
+  assert.deepEqual(await result.json(),{members:[{id:"333333333333333333",name:"@match"}]});
 });
 test("Discord sync pages across large IDs and excludes bots, unrelated roles and pending users", async()=>{
   const id=i=>String(999999999999999000n+BigInt(i));

@@ -2,7 +2,7 @@ const { test, expect } = require("@playwright/test");
 const S = require("../flockville-draft-lottery/team-selection");
 const guild = "1111122222333334444", role = "555555666666777778";
 function league(admin=true) {
-  const data = {board:S.empty(), revision:0, names:[], privateReads:0, bot:[], configured:true};
+  const data = {board:S.empty(), revision:0, names:[], privateReads:0, bot:[], configured:true,servers:[{id:guild,name:"Flockville"}]};
   data.install = async page => {
     page.on("dialog",dialog=>dialog.accept());
     await page.route("https://ybortnssqkjvrzggmfeb.supabase.co/**",async route => {
@@ -32,8 +32,11 @@ function league(admin=true) {
         expect(req.headers().authorization).toBe("Bearer access");
         data.bot.push(input);
         if(!data.configured)return ok({configured:false});
-        if(input.action==="servers")return ok({configured:true,botId:"999999988888877777",servers:[{id:guild,name:"Flockville"}]});
-        if(input.action==="roles")return ok({roles:[{id:role,name:"Coaches"}]});
+        if(input.action==="servers")return ok({configured:true,botId:"999999988888877777",servers:data.servers});
+        if(input.action==="roles") {
+          if(input.guild!==guild)return route.fulfill({status:409,json:{message:"The league role was not found on this server."}});
+          return ok({roles:[{id:role,name:"Coaches"}]});
+        }
         return ok({members:[{id:"1111122222333335555",name:"@first"},{id:"1111122222333335556",name:"@second"}]});
       }
       return ok([]);
@@ -83,8 +86,10 @@ test("role sync, guarantees, assignments, preview, publish, second device and un
   await manage(page,data);
   const action=key=>page.locator('[data-do="'+key+'"]');
   await action("servers").click();
-  await page.locator("#selServer").selectOption(guild);
-  await page.locator("#selRole").selectOption(role);
+  await expect(page.locator("#selServer")).toHaveValue(guild);
+  await expect(page.locator(".sel-role")).toContainText("Coaches");
+  await expect(page.locator("#selRole")).toHaveCount(0);
+  await fits(page);
   await action("sync").click();
   await expect(page.locator(".sel-person")).toHaveCount(2);
   expect(data.bot.at(-1)).toEqual({action:"members",guild,role});
@@ -150,6 +155,30 @@ test("role sync, guarantees, assignments, preview, publish, second device and un
   await expect(page.locator("#selPublic")).toContainText("Waiting for the draw");
 });
 
+test("invite, refresh and wrong server never allow a different role",async({page})=>{
+  const data=league();
+  const other="888888888888888888";
+  data.servers=[];
+  await manage(page,data);
+  const action=key=>page.locator('[data-do="'+key+'"]');
+  await action("servers").click();
+  const invite=page.getByRole("link",{name:"Install bot"});
+  await expect(invite).toHaveAttribute("href",/scope=bot&permissions=0/);
+  await expect(action("sync")).toHaveCount(0);
+  await fits(page);
+  data.servers.push({id:guild,name:"Flockville"},{id:other,name:"Other server"});
+  await action("servers").click();
+  await expect(action("sync")).toBeDisabled();
+  await page.locator("#selServer").selectOption(guild);
+  await expect(action("sync")).toBeEnabled();
+  await expect(page.locator(".sel-role")).toContainText("Coaches");
+  await page.locator("#selServer").selectOption(other);
+  await expect(page.locator("#selStatus")).toContainText("league role was not found");
+  await expect(action("sync")).toBeDisabled();
+  await expect(page.locator(".sel-role")).toHaveCount(0);
+  expect(data.bot.some(x=>x.action==="members")).toBe(false);
+  expect(data.revision).toBe(0);
+});
 test("missing Discord token leaves manual setup usable and stale writes cannot replace another board",async({page})=>{
   const data=league();
   data.configured=false;

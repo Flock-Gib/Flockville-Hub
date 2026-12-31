@@ -149,6 +149,9 @@ body[data-page="selection"] .app-shell { max-width: 1280px; }
 #selForm > label { width: 100%; }
 #selection #selEntry { flex: 1 1 190px; min-height: 70px; }
 .sel-connect > label { flex: 1 1 160px; min-width: 0; }
+.sel-role { min-width: 0; font-size: .87rem; color: var(--muted); }
+.sel-role b { display: block; color: var(--gold); padding: 10px 0; }
+.sel-hint .sel-connect { margin-top: 12px; }
 .sel-connect > a { font-size: .9rem; align-self: center; }
 #selection .sel-hint { padding: 13px; background: #2b2436; border-radius: 10px; font-size: .9rem; }
 .sel-hint ol { padding-left: 20px; }
