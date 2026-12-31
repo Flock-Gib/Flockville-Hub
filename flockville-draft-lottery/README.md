@@ -5,7 +5,7 @@ The Flockville Madden League hub includes a public dashboard, searchable handboo
 ## Game-day tools
 
 - **Home** shows the league schedule, published updates, latest saved lottery and links to the most used tools. Use **Retry** if the dashboard is unavailable. Members can still check rules and player requirements without a Supabase response.
-- **League rules** opens at `?page=rules`. Search by keyword, choose a topic or open the matching page in the handbook. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
+- **Live handbook** opens the shared Google document in a new tab from the home page, League rules or any expanded topic. **Search rules** opens the Hub’s searchable summaries at `?page=rules`. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
 - **Conversions** checks all requirements for each listed direction. For example, `?page=conversions&from=MIKE&to=LEDG` checks speed, strength, man coverage and zone coverage. Ratings stay in the browser. A passing check still requires league clearance.
 - **Ability Guide** keeps the original 360 chart entries. Filter by league status, including bans, limits and line restrictions. Share `?page=ability&policy=banned` for the banned chart entries. Coaching restrictions are in the handbook.
 - **Team selection** opens at `?page=selection`. Members can view or copy the most recent published order. Commissioners can open a private board after signing in.
@@ -15,7 +15,9 @@ The Flockville Madden League hub includes a public dashboard, searchable handboo
 
 Edit `league-rules.js` for rule text, eligibility thresholds and ability restrictions. The chart and checker use the same directional moves. Each rating is a whole number. A positive threshold is an inclusive minimum and a negative threshold encodes an inclusive maximum. For example, `SPD: -89` means speed below 90. Approval flags are directional.
 
-Replace `assets/league/handbook.pdf` and `assets/league/quick-reference.pdf` when publishing new league documents. Check the topic page numbers and update `league-rules.test.js` with any changed thresholds. The bundled fonts and their licenses are in `assets/fonts/`. Replacing the handbook alone requires no database changes. See the team selection setup below for its separate migration.
+Edit the shared handbook in place so members always see the current version through the same link. No redeploy is required for edits to that document. The Hub’s searchable summaries, section numbers and checker are maintained separately in `league-rules.js`. Update `league-rules.test.js` when thresholds change. If the document ID changes, update both handbook links in `index.html` and the expected URL in `browser-tests/game-day.spec.js`. Topic links use the League rules button’s URL.
+
+The separate one-page game day reference is `assets/league/quick-reference.pdf`. The bundled fonts and their licenses are in `assets/fonts/`. See the team selection setup below for its separate migration.
 
 ## Features
 
@@ -372,7 +374,7 @@ The database regression uses an isolated, in-memory PostgreSQL-compatible PGlite
 
 The selection tests cover constrained draws, reservations, waitlists, duplicate handling, publication, private access, concurrent changes and Discord role pagination. Browser tests simulate Supabase and Discord. Run the selection flow with `npx playwright test browser-tests/team-selection.spec.js`.
 
-The game-day suite covers dashboard recovery, the handbook and PDFs, conversion and approval thresholds, ability filter links, member odds and unchanged seeded draws after filtering. Run it with `npx playwright test browser-tests/game-day.spec.js`.
+The game-day suite covers dashboard recovery, live handbook links, the quick reference PDF, conversion and approval thresholds, ability filter links, member odds and unchanged seeded draws after filtering. Run it with `npx playwright test browser-tests/game-day.spec.js`.
 
 The layout suite additionally checks 1920px, 768px, and 375px widths and attaches full-page screenshots to its test results for visual review. It checks panel/card overflow, touch-target sizing, centered dialogs, keyboard focus, Chromium accessibility-tree control names, reduced motion, and representative text/control contrast. These checks supplement, rather than replace, manual screen-reader and visual review. Run just these checks with `npx playwright test browser-tests/layout.spec.js`.
 

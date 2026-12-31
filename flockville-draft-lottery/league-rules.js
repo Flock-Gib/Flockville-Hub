@@ -1,4 +1,4 @@
-// Flockville Madden 27 handbook, Dec 30, 2026. Shared by the rulebook,
+// Flockville Madden 27 summaries, Dec 31, 2026. Shared by the rulebook,
 // conversion form and ability chart. All ratings and dimensions are integers.
 (function (root, makeRules) {
   if (typeof module === "object" && module.exports) module.exports = makeRules();
@@ -92,7 +92,7 @@
     }
     return null;
   }
-  // Searchable topics retain the original handbook page number for PDF links.
+  // The numbered badges correspond to sections in the live handbook.
   const topics = [
     { id:"gameday", page:2, title:"Schedule & streaming", tags:"streaming game day playbook VOD twitch schedule abilities forfeit 48 72 sim", rows:[
       ["Advance schedule","Monday, Wednesday and Friday at 10 PM EST. Monday to Wednesday and Wednesday to Friday are 48 hours each. Friday to Monday is 72 hours."],
@@ -110,6 +110,8 @@
       ["Route audibles","Maximum 2 per play. Route stems count. RB and TE blocking assignments don’t."],
       ["Defense","Rush at least 3 on every play. If you run a safety or linebacker toward the line of scrimmage before the snap, blitz that player."],
       ["Formations","Change defensive formations. No staying in Nickel all game. Four-man stunts are banned in every formation."],
+      ["Defensive concepts","Change your defensive concept every play. Cover 3 Sky followed by Cover 3 Buzz is still Cover 3 twice. Changing formations, flipping a play or disguising coverage doesn’t change the concept."],
+      ["No back-to-back blitzes","The defense you run after adjustments counts. A man blitz followed by a zone blitz is illegal. After a blitz, you can’t use an audible or manual adjustment to turn Cover 3 into another blitz.","important"],
       ["Chew clock","Meet all three conditions. You must be in the second half, lead by 21 or more and have your opponent’s permission."],
     ]},
     { id:"fourth", page:3, title:"Fourth downs & fake kicks", tags:"4th down fourth down punt kicking go for it 4th and 5 45 yard line trailing leading field goal overtime", rows:[

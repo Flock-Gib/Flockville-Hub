@@ -11,7 +11,7 @@ async function guest(page, offline = () => false) {
   });
 }
 
-test("public dashboard can retry, reach league tools and open both current PDFs", async ({page}) => {
+test("public dashboard can retry, reach league tools and open the live handbook", async ({page}) => {
   let outage = true;
   await guest(page,() => outage);
   await page.goto("/");
@@ -24,15 +24,22 @@ test("public dashboard can retry, reach league tools and open both current PDFs"
   await expect(page.locator("#homeAnnouncements")).toContainText("Practice at 8");
   await expect(page.locator("#homeStats")).toContainText("2028");
   await expect(page.locator("#hubRetry")).toBeHidden();
-  await page.locator(".home-feature a").first().click();
+  const handbook = "https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing";
+  const homeLink = page.getByRole("link", {name:"Live handbook",exact:true});
+  await expect(homeLink).toHaveAttribute("href",handbook);
+  await expect(homeLink).toHaveAttribute("target","_blank");
+  await page.getByRole("link",{name:"Search rules"}).click();
   await expect(page.locator("#rulebook")).toBeVisible();
-  const pdfs=page.locator("#rulebook .feature-links a");
-  await expect(pdfs).toHaveCount(2);
-  for(const link of await pdfs.all()) {
-    const pdf=await page.request.get(await link.getAttribute("href"));
-    expect(pdf.ok()).toBe(true);
-    expect((await pdf.body()).subarray(0,5).toString()).toBe("%PDF-");
-  }
+  await expect(page.locator("#liveHandbook")).toHaveAttribute("href",handbook);
+  await expect(page.locator("#liveHandbook")).toHaveAttribute("target","_blank");
+  const quick = page.getByRole("link",{name:/Quick reference PDF/});
+  await expect(quick).toHaveAttribute("href","assets/league/quick-reference.pdf");
+  const pdf=await page.request.get(await quick.getAttribute("href"));
+  expect(pdf.ok()).toBe(true);
+  expect((await pdf.body()).subarray(0,5).toString()).toBe("%PDF-");
+  await page.getByLabel("Find a rule").fill("Cover 3");
+  await expect(page.locator("#rulesList")).toContainText("No back-to-back blitzes");
+  await expect(page.locator("#rulesList a")).toHaveAttribute("href",handbook);
   await page.getByLabel("Find a rule").fill("4th down");
   await expect(page.locator("#rulesList details")).toHaveCount(1);
   await expect(page.locator("#rulesList")).toContainText("Leading by 14");
@@ -43,6 +50,8 @@ test("public dashboard can retry, reach league tools and open both current PDFs"
   await expect(page.locator("#rulesList details")).toHaveCount(11);
   await page.locator("#expandRules").click();
   await expect(page.locator("#rulesList details[open]")).toHaveCount(11);
+  await expect(page.locator(`#rulesList details a[href="${handbook}"][target="_blank"]`)).toHaveCount(11);
+  await expect(page.locator('a[href*="handbook.pdf"]')).toHaveCount(0);
   await expect(page.locator("#rulesList .rule-link")).toHaveCount(63);
   await page.locator("#ruleTopic").selectOption("defense");
   await page.locator('#rulesList a[href*="from=MIKE&to=LEDG"]').click();

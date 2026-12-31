@@ -41,6 +41,7 @@
   exampleOdds();
 
   const list = $("rulesList");
+  const handbook = $("liveHandbook");
   const search = $("ruleQuery");
   const topic = $("ruleTopic");
   const expand = $("expandRules");
@@ -60,7 +61,7 @@
       details.open = Boolean(filtered);
       const summary = el("summary",t.title);
       const number = el("span",String(t.page).padStart(2,"0"),"rule-number");
-      number.setAttribute("title","Handbook page " + t.page);
+      number.setAttribute("title","Handbook section " + number.textContent);
       summary.prepend(number);
       const body = el("div", null, "rules-body");
       if (t.positions) {
@@ -74,11 +75,11 @@
         row.append(el("strong",label),el("span",description));
         body.append(row);
       }
-      const pdf = el("a", `Handbook · page ${t.page} ↗`, "chart-link");
-      pdf.href = "assets/league/handbook.pdf#page=" + t.page;
-      pdf.target = "_blank";
-      pdf.rel = "noopener";
-      body.append(pdf);
+      const link = el("a", "Open live handbook ↗", "chart-link");
+      link.href = handbook.href;
+      link.target = handbook.target;
+      link.rel = handbook.rel;
+      body.append(link);
       details.append(summary, body);
       list.append(details);
     }
