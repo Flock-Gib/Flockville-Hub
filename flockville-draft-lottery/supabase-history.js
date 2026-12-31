@@ -344,6 +344,36 @@
       return room;
     }
 
+    async function loadTeamOrder() {
+      const rows = await request("/rest/v1/flockville_team_order?id=eq.1&select=names,published_at", {anonymous:true});
+      const order = rows?.[0];
+      if (!Array.isArray(order?.names) || order.names.length > 32 || order.names.some(name => typeof name !== "string")) {
+        throw new Error("The published selection order could not be loaded.");
+      }
+      return order;
+    }
+
+    async function loadSelection() {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      const rows = await request("/rest/v1/flockville_team_selection?id=eq.1&select=revision,board,updated_at");
+      if (!rows?.[0]?.board || !Number.isInteger(rows[0].revision)) throw new Error("Commissioner access required.");
+      return rows[0];
+    }
+
+    async function saveSelection(revision, board, action) {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      const updated = await request("/rest/v1/rpc/save_flockville_selection", {
+        method: "POST", body: {p_revision: revision, p_board: action === "save" ? board : null, p_action: action},
+      });
+      if (updated !== revision + 1) throw new Error("Could not confirm this change. Reload the board.");
+      return updated;
+    }
+
+    async function discordRoster(action, guild, role) {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      return request("/functions/v1/flockville-discord", {method:"POST", body:{action,guild,role}});
+    }
+
     async function loadAudit(beforeId) {
       if (!session?.access_token) throw new Error("Sign in to read database backups.");
       const cursor = beforeId ? `&id=lt.${encodeURIComponent(beforeId)}` : "";
@@ -360,6 +390,7 @@
       isConfigured: () => Boolean(url && anonKey),
       loadHistory,
       loadDashboard,
+      loadTeamOrder, loadSelection, saveSelection, discordRoster,
       saveDashboard,
       loadBroadcast,
       publishBroadcast,

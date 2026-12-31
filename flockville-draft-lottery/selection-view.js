@@ -1,0 +1,369 @@
+(() => {
+  const S = window.flockvilleSelection;
+  const client = supabaseHistoryClient;
+  const $ = id => document.getElementById(id);
+  const esc = escapeHtml;
+  const root = $("selPrivate");
+  const onPage = () => document.body.dataset.page === "selection";
+  const verified = () => !!(client?.isConfigured() && client.isAuthenticated() && window.flockvilleHub?.isCommissioner());
+  const fmt = t => new Date(t).toLocaleString();
+  let board, revision, published = [], serial = 0, busy = false, editing = false;
+  let discord = {}, teamFilter = "", teamStatus = "all";
+  const note = (message="",problem=false) => {
+    $("selStatus").textContent = message;
+    $("selStatus").classList.toggle("sel-error",problem);
+  };
+  function orderList(names) {
+    return names.length ? `<ol class="sel-order">${names.map((name,i)=>`<li><span>${String(i+1).padStart(2,"0")}</span><b>${esc(name)}</b></li>`).join("")}</ol>` : "";
+  }
+  function renderPublic(order) {
+    published = order.names;
+    $("selUpdated").textContent = published.length ? "Published " + fmt(order.published_at) : "";
+    $("selNames").innerHTML = orderList(published) || `<div class="sel-empty">
+      <img src="assets/league/crest.webp" width="88" height="88" alt="">
+      <h4>Waiting for the draw</h4>
+      <p>The commissioner will post the selection order here. Refresh to check for an update.</p></div>`;
+    $("selCopy").hidden = !published.length;
+    $("selPublicStatus").textContent = "";
+  }
+  function lock(value) {
+    busy = value;
+    root.inert = value;
+    root.setAttribute("aria-busy",String(value));
+    $("selRefresh").disabled = value;
+    $("selManage").disabled = value;
+  }
+  function closePrivate() {
+    serial++;
+    editing = false;
+    board = revision = undefined;
+    discord = {};
+    teamStatus = "all";
+    teamFilter = "";
+    root.replaceChildren();
+    root.hidden = true;
+    $("selPublic").hidden = false;
+    $("selManage").textContent = "Commissioner board";
+    $("selManage").hidden = !verified();
+    lock(false);
+    note();
+  }
+  async function load() {
+    if (!onPage() || busy) return;
+    if (!verified()) closePrivate();
+    const ticket = ++serial;
+    note();
+    lock(true);
+    try {
+      if (!client?.isConfigured()) throw new Error("The selection board requires a league connection.");
+      if (editing) {
+        const [priv,pub] = await Promise.all([client.loadSelection(),client.loadTeamOrder()]);
+        if (ticket !== serial || !verified()) return;
+        board = S.validate(priv.board);
+        revision = priv.revision;
+        discord = {};
+        renderPublic(pub);
+        renderPrivate();
+        note("Private board loaded. Changes save to Supabase.");
+      } else {
+        const order = await client.loadTeamOrder();
+        if (ticket === serial) renderPublic(order);
+      }
+    } catch (e) {
+      if (ticket !== serial) return;
+      if (!editing) {
+        $("selNames").replaceChildren();
+        $("selUpdated").textContent = "";
+        $("selCopy").hidden = true;
+      }
+      note(editing ? e.message : "The selection order is unavailable. Try Refresh.",true);
+    } finally {
+      if (ticket === serial) lock(false);
+    }
+  }
+  $("selRefresh").addEventListener("click",load);
+  $("selManage").addEventListener("click",()=>{
+    if (editing || !verified()) closePrivate();
+    else {
+      editing = true;
+      root.hidden = false;
+      $("selPublic").hidden = true;
+      $("selManage").textContent = "Member view";
+    }
+    load();
+  });
+  function updateAccess() {
+    if (!onPage() || !verified()) closePrivate();
+    $("selManage").hidden = !verified();
+  }
+  window.addEventListener("hub:access",updateAccess);
+  window.addEventListener("hub:navigate",()=>{ updateAccess(); if (onPage()) load(); });
+  window.addEventListener("pagehide",closePrivate);
+  window.addEventListener("pageshow",e=>{ if (e.persisted && onPage()) load(); });
+
+  async function copy(names) {
+    const text = S.discordText(names);
+    try {
+      await navigator.clipboard.writeText(text);
+      note("Selection order copied for Discord.");
+    } catch {
+      const field = document.createElement("textarea");
+      field.readOnly = true;
+      field.value = text;
+      field.setAttribute("aria-label","Order for Discord");
+      $("selStatus").replaceChildren(field);
+      field.focus();
+      field.select();
+    }
+  }
+  $("selCopy").addEventListener("click",()=>copy(published));
+
+  const button = (action,label,kind="secondary") =>
+    `<button type="button" class="sel-${kind}" data-do="${action}">${label}</button>`;
+  const option = (value,label,selected) =>
+    `<option value="${esc(value)}"${value===selected?" selected":""}>${esc(label)}</option>`;
+  function discordPanel() {
+    if (discord.configured === false) {
+      return `<div class="sel-hint"><b>Connect the league bot</b><ol>
+        <li>In the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, create the Flockville bot. Enable Server Members Intent under Bot.</li>
+        <li>Save its token as <code>FLOCKVILLE_DISCORD_TOKEN</code> in <a href="https://supabase.com/dashboard/project/ybortnssqkjvrzggmfeb/functions/secrets" target="_blank" rel="noopener">Edge Function Secrets</a>. Keep the token out of chat and the roster.</li>
+        <li>Reconnect here, install the bot on the league server and choose the role.</li></ol>
+        ${button("servers","Reconnect")}</div>`;
+    }
+    if (!discord.servers) return button("servers","Load Discord servers");
+    return `<div class="sel-connect">
+      <label>Server<select id="selServer">${option("","Choose a server","")}${discord.servers.map(t=>option(t.id,t.name,discord.guild)).join("")}</select></label>
+      <label>Role<select id="selRole" ${discord.roles?.length?"":"disabled"}>${option("","Choose a role","")}${(discord.roles||[]).map(t=>option(t.id,t.name,discord.role)).join("")}</select></label>
+      <button type="button" data-do="sync" class="sel-gold" ${discord.role?"":"disabled"}>Sync role</button>
+      <a href="https://discord.com/oauth2/authorize?client_id=${esc(discord.botId)}&amp;scope=bot&amp;permissions=0" target="_blank" rel="noopener">Install bot</a>
+      ${button("servers","Refresh servers")}</div>`;
+  }
+  function inputPanel() {
+    const s = board.source;
+    return `<div class="sel-panel sel-input">
+      <div><h3>Discord roster</h3>
+        <p class="sel-muted">${s?`Last sync · ${esc(s.guildName)} / ${esc(s.roleName)} · ${esc(fmt(s.at))}`:"Select the role for members taking part in this draw."}</p>
+        ${discordPanel()}</div>
+      <form id="selForm"><label for="selEntry">Add members manually</label>
+        <textarea id="selEntry" rows="2" placeholder="One Discord name per line" autocomplete="off"></textarea>
+        <button type="submit" class="sel-secondary">Add names</button></form>
+      </div>`;
+  }
+  function memberRow(m, info, position, status) {
+    const name = esc(m.name);
+    const waiting = status==="waiting", fixed=status==="fixed";
+    const options = S.teams.filter(t=>t.id===m.team || info.available.includes(t));
+    const slot = fixed?"Set":waiting?"W"+position:String(position).padStart(2,"0");
+    return `<div class="sel-person" data-member="${esc(m.id)}">
+      <div class="sel-who"><b>${slot}</b><span>${name}</span></div>
+      ${board.order.length ? `<span class="sel-muted">${fixed?"Preselected":waiting?"Waitlist":m.team?"Picked":info.pending[0]===m?"Up next":"Pending"}</span>` :
+      `<select data-do="limit" aria-label="Placement for ${name}" ${m.team?"disabled":""}>
+        ${option(0,"Standard",m.limit)}${option(10,"Top 10",m.limit)}${option(15,"Top 15",m.limit)}</select>`}
+      ${waiting ? '<span class="sel-muted">No slot yet</span>' :
+        `<select data-do="team" aria-label="Team for ${name}" ${fixed?"disabled":""}>
+          ${option("",board.order.length?"Select team":"Unassigned",m.team)}
+          ${options.map(t=>option(t.id,t.name,m.team)).join("")}</select>`}
+      ${board.order.length?"":`<button class="sel-remove" type="button" data-do="remove" aria-label="Remove ${name}" title="Remove member">×</button>`}
+    </div>`;
+  }
+  function renderTeams() {
+    const matches = S.teams.filter(t=>{
+      const chosen=board.held.includes(t.id)||board.members.some(m=>m.team===t.id);
+      return (teamStatus==="all" || (teamStatus==="taken")===chosen) &&
+        (t.name+" "+t.id).toLowerCase().includes(teamFilter.trim().toLowerCase());
+    });
+    $("selTeams").innerHTML = matches.map(t=>{
+      const member=board.members.find(m=>m.team===t.id), held=board.held.includes(t.id);
+      return `<button type="button" class="sel-team" data-code="${t.id}" data-do="hold"
+        aria-pressed="${Boolean(held||member)}" ${member?"disabled":""}>
+        <span style="background:${t.primary};border-bottom-color:${t.secondary}">${t.id}</span>
+        <span><b>${esc(t.nickname)}</b><small>${member ? esc(member.name) : held ? "Taken · Release":"Open · Mark taken"}</small></span>
+      </button>`;
+    }).join("") || "<p>No matching teams.</p>";
+  }
+  function renderPrivate() {
+    if (!editing || !verified() || !board) return;
+    const info = S.summary(board);
+    const drawn = board.order.length > 0;
+    const names=S.publicNames(board);
+    const unchanged = published.length && JSON.stringify(names) === JSON.stringify(published);
+    const draft = $("selEntry")?.value || "";
+    const status = !published.length ? "Unpublished" : unchanged ? "Order published" : "An earlier order is still public";
+    const group=(members,label,kind)=>members.length ? `<h4 class="sel-group">${label}</h4>${members.map((m,i)=>memberRow(m,info,i+1,kind)).join("")}` : "";
+    root.innerHTML=`
+      <div class="sel-strip"><strong>Commissioner only</strong><span>${status}</span>
+        <div class="sel-actions">
+          ${names.length?button("preview","Preview order"):""}
+          ${published.length?button("withdraw","Unpublish"):""}
+          ${names.length && !unchanged?button("publish","Publish order","gold"):""}
+        </div>
+      </div>
+      <div class="sel-stats">
+        ${[["Members",board.members.length],["Teams open",info.available.length],["Teams taken",32-info.available.length],
+          [drawn?"Picks left":"Draw slots",drawn?info.pending.length:info.active.length],
+          ["Unfilled slots",info.vacant],["Waitlist",info.waiting.length]].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}
+      </div>
+      <div id="selPreview" class="sel-panel" hidden></div>
+      ${drawn?"":inputPanel()}
+      <div class="sel-jumps">
+        ${button("rosterJump","Member list")}
+        ${button("teamJump","Team availability")}
+      </div>
+      <div class="sel-columns">
+        <div class="sel-panel" id="selRosterPanel" tabindex="-1"><div class="sel-section"><h3>${drawn?"Selection order":"Member list"}</h3>
+          ${drawn?button("reopen","Reopen setup"):button("draw","Generate order","gold")}</div>
+          <p class="sel-muted">${drawn?"Choose teams next to each member. Releasing a team reopens it without changing the order.":
+            "Set a private Top 10 or Top 15 guarantee, or use Standard. Members with a team already assigned skip the draw."}</p>
+          ${!drawn && info.waiting.length ? `<p class="sel-hint">${info.waiting.length} members will join the waitlist after the draw.</p>` : ""}
+          ${drawn ? info.active.map((m,i)=>memberRow(m,info,i+1)).join("")+group(info.waiting,"Waitlist","waiting")+group(info.fixed,"Preselected","fixed")
+            :board.members.map((m,i)=>memberRow(m,info,i+1)).join("") || '<div class="sel-empty"><h4>Start your roster</h4><p>Sync a Discord role or add members above.</p></div>'}
+        </div>
+        <div class="sel-panel" id="selTeamPanel" tabindex="-1"><div class="sel-section"><h3>Teams</h3><b>${info.available.length} of 32 open</b></div>
+          <p class="sel-muted">Mark teams taken outside the draw. To release an assigned team, change it on the member list.</p>
+          <div class="sel-search">
+            <input type="search" id="selSearch" placeholder="Find a team" aria-label="Find a team" value="${esc(teamFilter)}">
+            <select id="selTeamStatus" aria-label="Team status">${option("all","All teams",teamStatus)}${option("open","Open",teamStatus)}${option("taken","Taken",teamStatus)}</select>
+          </div><div id="selTeams"></div>
+        </div>
+      </div>
+      <div class="sel-bottom"><span>Shared with verified commissioners. Publication includes ranked names only.</span>
+        ${button("reset","Reset board","danger")}</div>`;
+    renderTeams();
+    if ($("selEntry")) $("selEntry").value = draft;
+    $("selForm")?.addEventListener("submit",e=>{
+      e.preventDefault();
+      commit(()=>S.change(board,"add",null,$("selEntry").value),"save","Members added.",true);
+    });
+    $("selSearch").addEventListener("input",e=>{teamFilter=e.target.value;renderTeams();});
+  }
+
+  function valid(ticket) { return ticket===serial && editing && verified() && onPage(); }
+  async function commit(make, action="save", message="Saved.", clearDraft=false) {
+    if (!board || !verified() || busy) return;
+    const ticket=serial;
+    lock(true);
+    try {
+      const next = make();
+      const updated = await client.saveSelection(revision,next,action);
+      if (!valid(ticket)) return;
+      revision=updated;
+      board=next;
+      if (clearDraft && $("selEntry")) $("selEntry").value="";
+      if (action==="reset") { discord={}; teamFilter="";teamStatus="all"; }
+      if (action!=="save") {
+        const result = await client.loadTeamOrder();
+        if (!valid(ticket)) return;
+        renderPublic(result);
+      }
+      renderPrivate();
+      note(message);
+    } catch(e) {
+      if (!valid(ticket)) return;
+      renderPrivate();
+      note(e.message,true);
+    } finally { if (ticket===serial) lock(false); }
+  }
+  async function connect(action, guild) {
+    if (!verified() || busy || !board || board.order.length) return;
+    const ticket=serial;
+    lock(true);
+    note("Loading Discord…");
+    let next;
+    try {
+      if(action==="servers"){
+        const setup=await client.discordRoster("servers");
+        if (!valid(ticket)) return;
+        discord=setup;
+        const last=board.source?.guild;
+        if (last && setup.servers?.some(s=>s.id===last)) { action="roles"; guild=last; }
+      }
+      if (action==="roles") {
+        const data=guild ? await client.discordRoster("roles",guild) : {roles:[]};
+        if (!valid(ticket)) return;
+        if (data.configured===false) discord=data;
+        else Object.assign(discord,{guild, roles:data.roles,
+          role:data.roles.some(r=>r.id===board.source?.role)?board.source.role:""});
+      }
+      if (action==="sync") {
+        const server=discord.servers.find(s=>s.id===discord.guild);
+        const role=discord.roles.find(r=>r.id===discord.role);
+        if (!server || !role) throw new Error("Choose a server and a role.");
+        const data=await client.discordRoster("members",server.id,role.id);
+        if (!valid(ticket)) return;
+        if (!data.members?.length) throw new Error("No eligible members found. The saved roster is unchanged.");
+        const source={guild:server.id,role:role.id,guildName:server.name,roleName:role.name,at:new Date().toISOString()};
+        const preview=S.change(board,"sync",null,{members:data.members,source});
+        const removed=board.members.filter(m=>m.id.startsWith("d")&&!preview.members.some(p=>p.id===m.id));
+        const warning=removed.length?"\nLeaving the roster: "+removed.map(m=>m.name).join(", "):"";
+        if(confirm(`Sync ${data.members.length} members from ${server.name} / ${role.name}? Manual entries stay on the board. Matching users keep their settings.${warning}`)) next=preview;
+      }
+      if (!valid(ticket)) return;
+      note();
+      renderPrivate();
+    } catch(e) {
+      if(valid(ticket)){renderPrivate();note(e.message,true);}
+    } finally { if(ticket===serial) lock(false); }
+    if (next && valid(ticket)) commit(()=>next,"save","Discord roster synced.");
+  }
+  root.addEventListener("change",e=>{
+    if(!verified()||busy||!board)return;
+    const field=e.target;
+    if(field.id==="selServer")return connect("roles",field.value);
+    if(field.id==="selRole"){discord.role=field.value;renderPrivate();return;}
+    if(field.id==="selTeamStatus"){teamStatus=field.value;renderTeams();return;}
+    const row=field.closest("[data-member]");
+    if(row && ["team","limit"].includes(field.dataset.do)){
+      commit(()=>S.change(board,field.dataset.do,row.dataset.member,field.value));
+    }
+  });
+  root.addEventListener("click",e=>{
+    const control=e.target.closest("button[data-do]");
+    if(!control||!board||busy||!verified())return;
+    const action=control.dataset.do;
+    switch(action){
+      case "rosterJump": case "teamJump": {
+        const target = $(action==="teamJump" ? "selTeamPanel" : "selRosterPanel");
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:"start"});
+        return;
+      }
+      case "servers": case "sync": return connect(action);
+      case "hold": return commit(()=>S.change(board,"hold",control.dataset.code));
+      case "remove": return commit(()=>S.change(board,"remove",control.closest("[data-member]").dataset.member));
+      case "draw": {
+        if ($("selEntry")?.value.trim()) return note("Add or clear the typed names before drawing.",true);
+        return commit(()=>S.draw(board),"save","Order generated. Preview it before publishing.");
+      }
+      case "reopen":
+        if (confirm("Remove the draw order and reopen setup? Existing team choices stay assigned and skip the next draw. The published order stays visible until you unpublish or replace it.")) {
+          commit(()=>S.change(board,"reopen"));
+        }
+        return;
+      case "preview": {
+        const preview=$("selPreview");
+        preview.hidden=!preview.hidden;
+        control.textContent=preview.hidden?"Preview order":"Close preview";
+        const names=S.publicNames(board);
+        preview.innerHTML=`<div class="sel-section"><h3>Member preview</h3>${button("copy","Copy for Discord")}</div>${orderList(names)}`;
+        return;
+      }
+      case "copy": return copy(S.publicNames(board));
+      case "publish":
+        if (confirm("Publish the ranked names to everyone? This replaces any previous public order.")) {
+          commit(()=>board,"publish","The selection order is public.");
+        }
+        return;
+      case "withdraw":
+        if (confirm("Hide the published order? Your private board will stay saved.")) {
+          commit(()=>board,"withdraw","Order unpublished.");
+        }
+        return;
+      case "reset":
+        if(confirm("Clear the selection board, including every team choice and the published order? This cannot be undone. Draft lottery history is separate.")) {
+          commit(()=>S.empty(),"reset","Selection board cleared.",true);
+        }
+    }
+  });
+  updateAccess();
+  if (onPage()) load();
+})();

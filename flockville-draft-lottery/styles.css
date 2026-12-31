@@ -70,6 +70,7 @@ button {
 }
 
 body[data-page="home"] .app-shell > section:not([data-page="home"]),
+body[data-page="selection"] .app-shell > section:not([data-page="selection"]),
 body[data-page="rules"] .app-shell > section:not([data-page="rules"]),
 body[data-page="conversions"] .app-shell > section:not([data-page="conversions"]),
 body[data-page="live"] .app-shell > section:not([data-page="live"]),

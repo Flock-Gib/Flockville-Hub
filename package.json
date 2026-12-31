@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test flockville-draft-lottery/*.test.js",
     "test:browser": "playwright test",
-    "test:database": "node --test supabase/schema.test.js"
+    "test:database": "node --test supabase/*.test.js"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.0",

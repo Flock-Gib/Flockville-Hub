@@ -1,6 +1,6 @@
 # FLOCKVILLE HUB
 
-The Flockville Madden League hub includes a public dashboard, searchable handbook, position conversion checker, ability guide, draft lottery and Supabase archive.
+The Flockville Madden League hub includes a public dashboard, searchable handbook, position conversion checker, ability guide, team selection board, draft lottery and Supabase archive.
 
 ## Game-day tools
 
@@ -8,13 +8,14 @@ The Flockville Madden League hub includes a public dashboard, searchable handboo
 - **League rules** opens at `?page=rules`. Search by keyword, choose a topic or open the matching page in the handbook. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
 - **Conversions** checks all requirements for each listed direction. For example, `?page=conversions&from=MIKE&to=LEDG` checks speed, strength, man coverage and zone coverage. Ratings stay in the browser. A passing check still requires league clearance.
 - **Ability Guide** keeps the original 360 chart entries. Filter by league status, including bans, limits and line restrictions. Share `?page=ability&policy=banned` for the banned chart entries. Coaching restrictions are in the handbook.
+- **Team selection** opens at `?page=selection`. Members can view or copy the most recent published order. Commissioners can open a private board after signing in.
 - **Lottery** lets members explore base odds for 2–32 teams without writing to the league setup. Commissioners can search by team or pick owner and filter the odds table. All percentages use the entire eligible pool for the first open pick. A CPU lock reserves its slot.
 
 ### Keeping the handbook current
 
 Edit `league-rules.js` for rule text, eligibility thresholds and ability restrictions. The chart and checker use the same directional moves. Each rating is a whole number. A positive threshold is an inclusive minimum and a negative threshold encodes an inclusive maximum. For example, `SPD: -89` means speed below 90. Approval flags are directional.
 
-Replace `assets/league/handbook.pdf` and `assets/league/quick-reference.pdf` when publishing new league documents. Check the topic page numbers and update `league-rules.test.js` with any changed thresholds. The bundled fonts and their licenses are in `assets/fonts/`. This update requires no change to an existing Supabase schema or sign-in configuration.
+Replace `assets/league/handbook.pdf` and `assets/league/quick-reference.pdf` when publishing new league documents. Check the topic page numbers and update `league-rules.test.js` with any changed thresholds. The bundled fonts and their licenses are in `assets/fonts/`. Replacing the handbook alone requires no database changes. See the team selection setup below for its separate migration.
 
 ## Features
 
@@ -48,7 +49,7 @@ Replace `assets/league/handbook.pdf` and `assets/league/quick-reference.pdf` whe
 - Optional deterministic seeded mode for repeatable audits
 - Draw audit metadata panel
 - Mobile-friendly layout
-- No backend required for local use; Supabase is an optional cloud archive
+- The local draft lottery runs offline. Shared features, including team selection, require Supabase.
 - One-step trade undo, CSV and table exports, and required-trade review before finalizing
 - Isolated dry-run previews with explicit save, discard, and export
 - Playoff brackets for 2–64 teams with byes and CSV/text exports
@@ -101,6 +102,29 @@ Example:
 The root URL opens **Home**. Commissioners can publish the current season, announcements (one per line), and the next event. These updates are stored in Supabase and visible to everyone. Event times are entered and displayed in each viewer's local time zone.
 
 On a configured site, visitors and signed-in non-admins have a **member view**: public news, abilities, results, history and live broadcasts. Setup, draws, imports, corrections, trade administration and finalization are visible only after Supabase verifies commissioner access. Use **Commissioner sign-in** or **History → Supabase History**; existing email/password and email-link access still work. UI visibility is not the security boundary: database row-level security and admin-checked RPCs enforce write permissions. With Supabase unconfigured, existing local commissioner tools remain available.
+
+### Team selection
+
+Use **Commissioner sign-in** with the existing Supabase account, then open **Team selection → Commissioner board**. The board saves to Supabase after each action. Use **Refresh** to load changes from another device. If two commissioners make changes at the same time, the second save stops until the board is refreshed.
+
+1. Paste one name per line or use **Load Discord servers**. Choose the league server and the member role, select **Sync role** and confirm the roster. Sync runs on demand, skips bots and pending users, and preserves settings by Discord ID. Manual names with matching handles merge. Release a departing member’s team before syncing them out.
+2. Mark outside reservations **Taken** under **Teams**, or select a team next to a member who has already chosen. Each team can be used once. Preselected members skip the draw. Use **Release** to return a reservation or clear the choice next to a member to return an assigned team.
+3. Choose **Standard**, **Top 10** or **Top 15** for each participant. These are guaranteed ranges. The draw samples distinct positions with the browser’s secure random number generator. Top 15 members can land in any unclaimed slot in the first 15. The board rejects more than ten Top 10 guarantees, more than fifteen total guarantees or more guarantees than available slots.
+4. Select **Generate order**. If there are more participants than openings, the remaining names form a private waitlist. Record choices beside the ranked names. Releasing a reservation promotes the next member when applicable. The board prevents a reservation from displacing a guaranteed or already assigned member.
+5. **Preview order** shows what members will see. **Publish order** shares a snapshot of the numbered names at [Team selection](https://madden-draft-lotter.onrender.com/?page=selection). The public table has no teams, placement settings, waitlist, Discord IDs or role metadata. **Copy for Discord** copies the names without posting or pinging anyone.
+6. A private edit leaves any prior publication visible. Republish to change it or use **Unpublish** to hide it. **Reopen setup** clears the draw and keeps team choices as preselected. **Reset board** clears this board and its publication after confirmation. Lottery history and broadcast records are separate.
+
+### Discord bot and database setup for a new install
+
+The site remains static. The roster reader runs in a Supabase Edge Function and needs no separate always-on bot host. Manual entry works as soon as the selection migration is installed.
+
+1. Configure the Supabase archive and commissioner account below. After `supabase/schema.sql`, apply [the selection migration](../supabase/migrations/20261231004529_flockville_selection.sql) once. The private table is protected by admin-only row-level policies. Publication copies only ranked names to a separate public table.
+2. From the repository root, deploy `supabase functions deploy flockville-discord --project-ref YOUR_PROJECT_REF`. Keep JWT verification enabled. The function also verifies the signed-in commissioner through `is_flockville_admin` before accessing Discord.
+3. In the [Discord Developer Portal](https://discord.com/developers/applications), create a dedicated application called **Flockville Roster**. Enable **Server Members Intent** on its **Bot** page and save. Leave Message Content and Presence disabled. Keep Guild Install enabled. The reader needs no administrator permission.
+4. On that new bot’s **Bot** page, use **Reset Token** to get the bot token. Save the token directly as the Supabase Edge Function secret `FLOCKVILLE_DISCORD_TOKEN`, without a `Bot ` prefix. Keep it out of chat, GitHub, Render’s static files and the roster. For the existing Hub, use [Edge Function Secrets](https://supabase.com/dashboard/project/ybortnssqkjvrzggmfeb/functions/secrets).
+5. Return to **Commissioner board → Load Discord servers → Install bot**. Add the bot to the league server, then **Refresh servers**. Pick the server and role and sync. The install link asks for zero additional permissions. The reader only lists servers, roles and members. It sends no messages and uses no channel content.
+
+See [Discord’s bot setup](https://docs.discord.com/developers/quick-start/getting-started), [List Guild Members](https://docs.discord.com/developers/resources/guild#list-guild-members) and [Supabase Edge Function Secrets](https://supabase.com/docs/guides/functions/secrets).
 
 ### Ability favorites, comparisons and sharing
 
@@ -345,6 +369,8 @@ npm run test:browser
 On Linux, use `npx playwright install --with-deps chromium` if browser system dependencies are missing. Python 3 is required for the browser suite's configured static web server. Playwright runs desktop (1280px) and mobile (390px) projects. The Node baseline can also run directly with `node --test flockville-draft-lottery/*.test.js`. Verify the UI manually using the following checklist:
 
 The database regression uses an isolated, in-memory PostgreSQL-compatible PGlite instance with stubbed Supabase roles/Auth. It checks repeat-safe migrations, preserved data/admins, public versus private access, baseline/before/after snapshots, immutable finalized results, correction reasons and live-room integrity. It never connects to or modifies the production Supabase project. For reliable software-rendered WebGL coverage on resource-limited hosts, run `npx playwright test browser-tests/stage-3d.spec.js --project=desktop --workers=1` separately from the other browser files.
+
+The selection tests cover constrained draws, reservations, waitlists, duplicate handling, publication, private access, concurrent changes and Discord role pagination. Browser tests simulate Supabase and Discord. Run the selection flow with `npx playwright test browser-tests/team-selection.spec.js`.
 
 The game-day suite covers dashboard recovery, the handbook and PDFs, conversion and approval thresholds, ability filter links, member odds and unchanged seeded draws after filtering. Run it with `npx playwright test browser-tests/game-day.spec.js`.
 

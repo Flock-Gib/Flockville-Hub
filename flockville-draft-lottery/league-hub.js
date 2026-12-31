@@ -54,7 +54,9 @@
 
   function render() {
     const admin = isCommissioner();
+    const changed = document.body.dataset.commissioner !== String(admin);
     document.body.dataset.commissioner = String(admin);
+    if (changed) window.dispatchEvent(new CustomEvent("hub:access"));
     if (!admin) ["finalizeDialog", "flagOverrideDialog"].forEach((id) => {
       if ($(id)?.open) $(id).close();
     });

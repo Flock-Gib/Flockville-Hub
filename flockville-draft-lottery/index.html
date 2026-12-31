@@ -8,6 +8,7 @@
   <link rel="icon" href="assets/league/crest.webp" type="image/webp" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="league.css" />
+  <link rel="stylesheet" href="selection.css" />
   <script src="brand-logo.js" defer></script>
 </head>
 <body>
@@ -40,6 +41,7 @@
       <a href="?page=rules">League rules</a>
       <a href="?page=conversions">Conversions</a>
       <a href="?page=ability">Ability Guide</a>
+      <a href="?page=selection">Team selection</a>
       <a href="?page=lottery">Lottery</a>
       <a href="?page=results">Results</a>
       <a href="?page=history">History</a>
@@ -62,6 +64,10 @@
           <a href="?page=ability">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
             <span><strong>Ability guide</strong><small>Check limits, compare ratings and save favorites.</small></span>
+          </a>
+          <a href="?page=selection">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
+            <span><strong>Team selection</strong><small>Find your spot in the selection order.</small></span>
           </a>
           <a href="?page=conversions">
             <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
@@ -96,6 +102,26 @@
         <label>Event time <input id="hubEventTime" type="datetime-local" /></label>
         <button id="hubSaveBtn" class="button primary">Publish dashboard</button>
       </details>
+    </section>
+
+    <section id="selection" data-page="selection" aria-labelledby="selectionTitle">
+      <header class="sel-hero">
+        <div><p class="kicker">Flockville LLC · Madden 27</p><h2 id="selectionTitle">Team selection</h2></div>
+        <div class="sel-actions">
+          <button type="button" class="sel-secondary" id="selRefresh">Refresh</button>
+          <button type="button" class="sel-gold" id="selManage" hidden>Commissioner board</button>
+        </div>
+      </header>
+      <div id="selPublic">
+        <div class="sel-panel">
+          <div class="sel-section"><div><h3>Selection order</h3><p id="selUpdated" class="sel-muted"></p></div>
+            <button id="selCopy" type="button" class="sel-secondary" hidden>Copy for Discord</button></div>
+          <div id="selNames"></div>
+          <p id="selPublicStatus" role="status"></p>
+        </div>
+      </div>
+      <p id="selStatus" role="status" aria-live="polite"></p>
+      <div id="selPrivate" hidden></div>
     </section>
 
     <section id="rulebook" class="panel guide-view" data-page="rules" aria-labelledby="rulesHeading">
@@ -814,5 +840,7 @@
   <script src="league-guide.js"></script>
   <script src="league-hub.js"></script>
   <script src="history-browser.js"></script>
+  <script src="team-selection.js"></script>
+  <script src="selection-view.js"></script>
 </body>
 </html>

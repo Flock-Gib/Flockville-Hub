@@ -1,5 +1,5 @@
 (() => {
-  const pages = new Set(["home", "rules", "conversions", "ability", "lottery", "results", "history", "live", "help"]);
+  const pages = new Set(["home", "selection", "rules", "conversions", "ability", "lottery", "results", "history", "live", "help"]);
   const anchorPages = {
     rulebook: "rules", conversions: "conversions", "ability-guide": "ability", setup: "lottery", odds: "lottery", draw: "lottery",
     results: "results", history: "history", "how-it-works": "help",
