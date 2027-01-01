@@ -354,9 +354,9 @@
     if (!onWatch() || (preview && mode !== "live")) return;
     const key = [room?.run_id, room?.revision, mode].join("/");
     if (key === lastKey && !force && !preview) return;
-    const continuous = !force && !preview && lastKey && mode === "live" &&
-      previous?.room?.run_id === room.run_id && previous.room.status === "live" &&
-      !previous.stale && previous.room.picks.length + 1 === room.picks.length;
+    const following = !force && !preview && lastKey && (mode === "live" || mode === "complete") &&
+      previous?.room?.run_id === room.run_id && previous.room.status === "live" && !previous.stale;
+    const continuous = following && previous.room.picks.length + 1 === room.picks.length;
     lastKey = key;
     preview = false;
     previewButton.hidden = mode === "live";
@@ -368,6 +368,10 @@
     $("watchSeason").textContent = room ? "Season " + room.season_year : "Flockville";
     const picks = room?.picks || [];
     const pick = picks.at(-1);
+    // A terminal acknowledgment often arrives while the last ball is in the
+    // chute. Let the existing timer finish instead of cutting away or replaying.
+    if (following && mode === "complete" && previous.room.picks.length === picks.length &&
+        timers.size && !reduced.matches) return;
     cancelSequence();
     if (!continuous) {
       release();
@@ -376,9 +380,19 @@
     const active = mode === "live" && !reduced.matches;
     const next = () => {
       if (active && picks.length < room.total) mix(picks.length + 1, !picks.length);
-      else release();
+      else {
+        release();
+        cue(studio, "idle", { traded: Boolean(pick && pick.team !== pick.owner) });
+      }
     };
-    if (continuous && active) {
+    if (continuous && !reduced.matches) {
+      // On Fast, a second pick can arrive before the first shot finishes.
+      // Fill in that published prefix immediately and reset the camera.
+      if ($("livePicks").children.length < previous.room.picks.length) {
+        scoreboard(room, previous.room.picks);
+        lowerThird(previous.room.picks.at(-1));
+      }
+      invoke("setPhase", "mixing");
       playPick(pick, () => {
         scoreboard(room, picks);
         later(pick.pick === 1 ? 2260 : 1430, next);

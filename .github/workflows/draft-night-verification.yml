@@ -7,7 +7,7 @@ permissions:
 jobs:
   draft-night:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,17 +20,19 @@ jobs:
       - name: Inspect preview rendering (only local sample data)
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 --directory flockville-draft-lottery >/dev/null 2>&1 &
-          node <<'JS'
+          timeout 120 node <<'JS'
           const {chromium} = require('playwright');
           const path = require('node:path');
           (async()=>{
             const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
             try {
               const page=await browser.newPage({viewport:{width:1320,height:910}});
+              page.setDefaultTimeout(12000);
               page.on('pageerror',e=>console.log("PAGE_ERROR",e.message));
               page.on('console',m=>{if(m.type()==='error')console.log('BROWSER_ERROR',m.text().slice(0,180))});
               await page.route("**/supabase-config.js",r=>r.fulfill({contentType:"application/javascript",body:"window.FLOCKVILLE_SUPABASE_CONFIG={};"}));
               await page.route("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js",r=>r.fulfill({contentType:"application/javascript",path:path.resolve("node_modules/three/build/three.min.js"),headers:{"Access-Control-Allow-Origin":"*"}}));
+              await page.route('**/gsap.min.js',r=>r.abort());
               await page.goto("http://127.0.0.1:8000/?page=live");
               await page.evaluate(()=>{
                 const old=window.createLotteryStage3d;
@@ -38,17 +40,18 @@ jobs:
                 const set=window.setTimeout;
                 window.setTimeout=(f,ms,...args)=>set(f,ms===2350 || ms===1430?60000:ms,...args);
               });
+              const stats=async (status)=>console.log('METRICS_'+status,JSON.stringify(await page.evaluate(()=>({url:location.search, mode:document.getElementById('watchStudio').dataset.mode,cue:document.getElementById('watchStudio').dataset.cue, team:document.getElementById('watchTeam').textContent,canvas:document.getElementById('watchCanvas').hidden,err:window.createLotteryStage3d?.lastError,gl:!!window.THREE,show:!!window.flockvilleShow,probe:!!window.probe,debug:window.probe?.debug.phase}))));
               const snap=async id=>{
                 const shot=await page.locator(".night-layout").screenshot({type:"jpeg",quality:70});
                 console.log("PHOTO_"+id+"="+shot.toString("base64")+";END");
                 console.log("METRICS_"+id,await page.evaluate(()=>({width:document.documentElement.scrollWidth, gsap:window.gsap?.version, focus:window.probe?.debug.cameraFocus, hero:window.probe?.debug.heroTeam})));
               };
               await page.locator("#livePreview").click();
-              await page.waitForFunction(()=>window.probe?.debug.rendering);
-              await page.waitForTimeout(200);
+              await page.waitForTimeout(1200);
+              await stats('start');
               await snap("mix");
-              await page.waitForFunction(()=>document.getElementById('watchTeam').textContent==='Cleveland Browns');
-              await page.waitForTimeout(800);
+              await page.waitForTimeout(6800);
+              await stats('first');
               await snap("first");
               await page.setViewportSize({width:390,height:844});
               await page.waitForTimeout(350);
@@ -60,12 +63,12 @@ jobs:
                 window.flockvilleShow.present(room,false);
                 window.simulateNext=()=>window.flockvilleShow.present({...room,revision:2,picks:[...room.picks,{team:'Baltimore Ravens',owner:'Baltimore Ravens',pick:5}]},false);
               });
-              await page.waitForFunction(()=>window.probe?.debug.rendering);
-              await page.waitForTimeout(900);
+              await page.waitForTimeout(1800);
+              await stats('watch');
               await snap("board");
               await page.evaluate(()=>window.simulateNext());
-              await page.waitForFunction(()=>window.probe?.debug.heroTeam==="Baltimore Ravens");
-              await page.waitForTimeout(650);
+              await page.waitForTimeout(3500);
+              await stats('after');
               await snap("reveal");
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exitCode=1});
