@@ -7,7 +7,7 @@
   <title>FLOCKVILLE HUB | Ability Guide &amp; Draft Lottery</title>
   <link rel="icon" href="assets/flockville-energy-logo.png" type="image/png" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="league.css?v=nav1" />
+  <link rel="stylesheet" href="league.css?v=home1" />
   <link rel="stylesheet" href="selection.css?v=nav1" />
   <link rel="stylesheet" href="header.css?v=nav1" />
   <script src="brand-logo.js" defer></script>
@@ -68,6 +68,13 @@
   </header>
   <main class="app-shell">
     <section id="home" data-page="home" aria-labelledby="homeHeading">
+      <div id="announcementBanner" role="region" aria-label="Commissioner announcement" hidden>
+        <span class="announcement-label">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h6l11-5v15L9 14H3zM9 9v5l2 6H7l-2-6"/></svg>
+          Commissioner
+        </span>
+        <p id="homeAnnouncements"></p>
+      </div>
       <div class="home-layout">
         <div class="home-lead">
           <div class="home-feature">
@@ -75,14 +82,52 @@
             <h2 id="homeHeading">Welcome to <br>the <em>Flock</em></h2>
             <div class="feature-links">
               <a href="https://docs.google.com/document/d/1WU9Cpkscr8Z_T3hg6fDhXvinFb7ox6Ut/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="brand-button">Live handbook <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M10 5H4v15h15v-6M13 4h7v7m0-7L9 15"/></svg></a>
-              <a href="?page=rules" class="outline-button">Search rules <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+              <a href="?page=rules" class="outline-button">League rules <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
               <a class="discord-invite" href="https://discord.gg/flockville" target="_blank" rel="noopener noreferrer" aria-label="Join Discord" title="Join Discord">
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M20.3 4.4A19 19 0 0 0 15.6 3l-.7 1.5a17 17 0 0 0-5.8 0L8.4 3a19 19 0 0 0-4.7 1.4C1.1 8.2 0 12 .2 16.9a19 19 0 0 0 5.9 3l1.3-2a11 11 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4a11 11 0 0 1-2 1l1.3 2a19 19 0 0 0 5.9-3C24 12 22.9 8.2 20.3 4.4ZM8.1 14.9c-1.2 0-2.1-1.1-2.1-2.5S6.9 10 8.1 10s2.2 1.1 2.2 2.4-.9 2.5-2.2 2.5Zm7.8 0c-1.3 0-2.2-1.1-2.2-2.5s1-2.4 2.2-2.4 2.1 1.1 2.1 2.4-.9 2.5-2.1 2.5Z"/></svg>
                 <span>Join Discord</span>
               </a>
             </div>
           </div>
-          <div id="homeStats" aria-label="League overview"></div>
+          <div id="homeStats" role="group" aria-label="League overview">
+            <div><span>Current season</span><strong id="homeSeason">—</strong></div>
+            <div class="advance-stat">
+              <span>Next advance</span>
+              <div id="advanceClock" role="timer" aria-live="off" hidden>
+                <b id="advanceHours"></b>h <b id="advanceMinutes"></b>m <b id="advanceSeconds"></b>s
+              </div>
+              <time id="advanceAt">Mon / Wed / Fri · 10 PM ET</time>
+            </div>
+            <div><span>Latest saved lottery</span><strong id="homePick">—</strong></div>
+            <div><span id="homeArchiveLabel">League archive</span><strong id="homeArchive">—</strong></div>
+          </div>
+        </div>
+        <div class="tools-list">
+          <h3 class="hub-heading">League tools</h3>
+          <a href="?page=ability">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
+            <span><strong>Ability Guide</strong><small>Compare ratings and check ability limits.</small></span>
+          </a>
+          <a href="?page=selection">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
+            <span><strong>Team selection</strong><small>Find your spot in the selection order.</small></span>
+          </a>
+          <a href="?page=conversions">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
+            <span><strong>Conversions</strong><small>Check ratings for a position change.</small></span>
+          </a>
+          <a href="?page=lottery">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
+            <span><strong>Lottery</strong><small>Review the odds for each draft pick.</small></span>
+          </a>
+          <a href="?page=history">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+            <span><strong>History</strong><small>Find previous picks and compare seasons.</small></span>
+          </a>
+          <a href="?page=live">
+            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>
+            <span><strong>Watch live</strong><small>Follow the lottery draw pick by pick.</small></span>
+          </a>
         </div>
         <aside id="homeDiscord" aria-label="Flockville Discord"></aside>
         <template id="discordTemplate">
@@ -91,41 +136,23 @@
             allowtransparency="true" frameborder="0"
             sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>
         </template>
-        <div class="tools-list">
-          <h3 class="hub-heading">League tools</h3>
-          <a href="?page=ability">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
-            <span><strong>Ability guide</strong><small>Compare ratings and check ability limits.</small></span>
-          </a>
-          <a href="?page=selection">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
-            <span><strong>Team selection</strong><small>Find your spot in the selection order.</small></span>
-          </a>
-          <a href="?page=conversions">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
-            <span><strong>Position checker</strong><small>Check ratings and conversion rules.</small></span>
-          </a>
-          <a href="?page=lottery">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
-            <span><strong>Draft lottery</strong><small>Review the odds for each pick.</small></span>
-          </a>
-          <a href="?page=history">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
-            <span><strong>League history</strong><small>Find previous picks and compare seasons.</small></span>
-          </a>
-          <a href="?page=live">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>
-            <span><strong>Live broadcast</strong><small>Follow the draw pick by pick.</small></span>
-          </a>
-        </div>
         <div class="news-list">
           <h3 class="hub-heading">League updates</h3>
           <div class="news-board">
-            <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h6l11-5v15L9 14H3zM9 9v5l2 6H7l-2-6"/></svg>Announcements</h4>
-            <div id="homeAnnouncements"></div>
+            <div class="advance-schedule">
+              <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Advance schedule</h4>
+              <div class="advance-days">
+                <span>Mon</span><span>Wed</span><span>Fri</span>
+                <strong>10 PM ET</strong>
+              </div>
+            </div>
+            <div id="moreAnnouncements" hidden>
+              <h4>More announcements</h4>
+              <ul></ul>
+            </div>
             <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-12 4h1m4 0h1"/></svg>Next league event</h4>
             <div id="homeEvent"></div>
-            <div class="hub-status"><span id="hubStatus" role="status">Loading league information…</span><button class="retry-dashboard" id="hubRetry" type="button" hidden>Retry</button></div>
+            <div class="hub-status" hidden><span id="hubStatus" role="status"></span><button class="retry-dashboard" id="hubRetry" type="button" hidden>Retry</button></div>
           </div>
         </div>
       </div>
@@ -133,10 +160,12 @@
         <summary>Edit league dashboard</summary>
         <p class="helper-text">Published to everyone. Do not include private information. Event time uses your current time zone.</p>
         <label>Current season <input id="hubSeason" type="number" min="1000" max="9999" /></label>
-        <label>Announcements (one per line) <textarea id="hubAnnouncements" rows="4" maxlength="4000"></textarea></label>
+        <label>Announcements <textarea id="hubAnnouncements" rows="4" maxlength="4000" aria-describedby="announcementHint"></textarea></label>
+        <p id="announcementHint" class="helper-text">Put the newest announcement first, one per line. The first nonblank line appears in the homepage banner. The rest appear in League updates.</p>
         <label>Event title <input id="hubEventTitle" maxlength="120" /></label>
         <label>Event time <input id="hubEventTime" type="datetime-local" /></label>
         <button id="hubSaveBtn" class="button primary">Publish dashboard</button>
+        <p id="hubSaveStatus" role="status"></p>
       </details>
     </section>
 
@@ -180,7 +209,7 @@
 
     <section id="conversions" class="panel guide-view" data-page="conversions" aria-labelledby="conversionHeading">
       <div class="section-heading">
-        <div><p class="kicker">Roster management</p><h2 id="conversionHeading">Position checker</h2></div>
+        <div><p class="kicker">Position checker</p><h2 id="conversionHeading">Conversions</h2></div>
         <a class="outline-button" href="?page=rules&amp;topic=depth">Depth chart rules ↗</a>
       </div>
       <p class="helper-text">Choose a current position to see its listed destinations. Every requirement must be met. For an unlisted move, contact a commissioner.</p>
@@ -876,7 +905,8 @@
   <script src="league-rules.js"></script>
   <script src="app.js"></script>
   <script src="league-guide.js"></script>
-  <script src="league-hub.js?v=nav1"></script>
+  <script src="advance-clock.js?v=home1"></script>
+  <script src="league-hub.js?v=home1"></script>
   <script src="history-browser.js"></script>
   <script src="team-selection.js"></script>
   <script src="selection-view.js?v=announce1"></script>

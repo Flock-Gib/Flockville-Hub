@@ -5,7 +5,7 @@ The Flockville Madden League hub includes a public dashboard, searchable handboo
 ## Game-day tools
 
 - **Home** shows the league schedule, published updates, latest saved lottery and links to the most used tools. Use **Retry** if the dashboard is unavailable. Members can still check rules and player requirements without a Supabase response.
-- **Live handbook** opens the shared Google document in a new tab from the home page, League rules or any expanded topic. **Search rules** opens the Hub’s searchable summaries at `?page=rules`. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
+- **Live handbook** opens the shared Google document in a new tab from the home page, League rules or any expanded topic. **League rules** opens the Hub’s searchable summaries at `?page=rules`. A filtered link such as `?page=rules&topic=fourth` goes straight to fourth downs.
 - **Conversions** checks all requirements for each listed direction. For example, `?page=conversions&from=MIKE&to=LEDG` checks speed, strength, man coverage and zone coverage. Ratings stay in the browser. A passing check still requires league clearance.
 - **Ability Guide** keeps the original 360 chart entries. Filter by league status, including bans, limits and line restrictions. Share `?page=ability&policy=banned` for the banned chart entries. Coaching restrictions are in the handbook.
 - **Team selection** opens at `?page=selection`. Members can view or copy the most recent published order. Commissioners can open a private board after signing in.
@@ -101,9 +101,11 @@ Example:
 
 ### Home, members and commissioners
 
-The root URL opens **Home**. Commissioners can publish the current season, announcements (one per line), and the next event. These updates are stored in Supabase and visible to everyone. Event times are entered and displayed in each viewer's local time zone.
+The root URL opens **Home**. The countdown follows the regular Monday, Wednesday and Friday advances at 10 PM Eastern. It uses the viewer’s device clock and the America/New_York time zone, including daylight saving changes. The highlighted day in League updates is the next scheduled advance. A separately posted league event does not change the countdown.
 
-Home embeds the public Flockville Discord widget in dark mode. The direct **Join Discord** link works independently if the embed is blocked. Leaving Home unloads the widget. Neither the widget nor the invite needs a bot token or commissioner sign-in.
+Commissioners can open **Edit league dashboard** to publish the current season, announcements and next event. Put the newest announcement first, one per line. The first nonblank line becomes the homepage banner. Other lines appear under **League updates**. To remove the banner, clear all lines and publish. The editor confirms each successful publication. Members see retry controls if updates are unavailable. Dashboard entries are public. Event times are entered and displayed in each viewer’s local time zone.
+
+Home embeds the public Flockville Discord widget beside the welcome panel on desktop and below League tools on phones. The direct **Join Discord** link works independently if the embed is blocked. Leaving Home unloads the widget. Neither the widget nor the invite needs a bot token or commissioner sign-in.
 
 The Hub and Full Guide share the purple raven logo, navigation and footer. Pausing the logo carries over between pages in the same tab. Visitors who prefer reduced motion see the matching still image.
 

@@ -60,7 +60,9 @@ test("home is public, shows real league updates and hides commissioner editing",
   await expect(page.locator("body")).toHaveAttribute("data-page", "home");
   await expect(page.locator("#homeStats")).toContainText("2027");
   await expect(page.locator("#homeStats")).toContainText("2026 · #1 Bears");
-  await expect(page.locator("#homeAnnouncements")).toContainText("Welcome to Flockville");
+  await expect(page.locator("#homeAnnouncements")).toHaveText("Welcome to Flockville");
+  await expect(page.locator("#moreAnnouncements li")).toHaveText(["Draft night soon"]);
+  await expect(page.locator(".hub-status")).toBeHidden();
   await expect(page.locator("#homeEvent")).toHaveText("League draft · Time to be announced");
   await expect(page.locator("#hubSaveBtn")).toBeHidden();
   await goToSection(page, "Lottery");
@@ -86,7 +88,10 @@ test("commissioner publishes escaped dashboard content with confirmed save", asy
   await page.locator("#hubAnnouncements").fill('<img src=x onerror="alert(1)">\nLeague news');
   await page.locator("#hubEventTitle").fill("Season kickoff");
   await page.locator("#hubSaveBtn").click();
-  await expect(page.locator("#hubStatus")).toContainText("saved to Supabase and confirmed");
+  await expect(page.locator("#hubSaveStatus")).toHaveText("Dashboard published.");
+  await expect(page.locator("#hubSaveStatus")).toBeVisible();
+  await expect(page.locator("#hubStatus")).toBeHidden();
+  await expect(page.locator("#moreAnnouncements li")).toHaveText(["League news"]);
   await expect(page.locator("#homeAnnouncements")).toContainText("<img src=x");
   await expect(page.locator("#homeAnnouncements img")).toHaveCount(0);
   expect(server.dashboard.season_year).toBe(2028);
@@ -98,7 +103,10 @@ test("missing upgrade and interrupted, stale or failed broadcasts have explicit 
   const server = backend({ missing: true });
   await server.install(page);
   await page.goto("/");
-  await expect(page.locator("#hubStatus")).toContainText("run the updated supabase/schema.sql");
+  await expect(page.locator("#hubStatus")).toContainText("Can’t reach league updates");
+  await expect(page.locator("#hubRetry")).toBeVisible();
+  await expect(page.locator("#hubSaveStatus")).toContainText("run the updated supabase/schema.sql");
+  await expect(page.locator("#hubSaveStatus")).toBeHidden();
   await goToSection(page, "Watch live");
   await expect(page.locator("#liveStatus")).toContainText("No broadcast yet");
   server.room = { run_id: "one", season_year: 2027, total: 8, status: "live", picks: [],

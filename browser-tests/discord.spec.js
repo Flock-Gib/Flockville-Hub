@@ -50,7 +50,9 @@ test("Discord fills its panel beside the welcome banner or stacks below on phone
     expect(box.y).toBeCloseTo(lead.y);
     expect(box.height).toBeCloseTo(lead.height);
   } else {
-    expect(box.y).toBeGreaterThan(lead.y + lead.height);
+    const tools = await page.locator(".tools-list").boundingBox();
+    expect(tools.y).toBeGreaterThan(lead.y + lead.height);
+    expect(box.y).toBeGreaterThan(tools.y + tools.height);
     expect(box.width).toBeCloseTo(lead.width);
   }
   const rows = await page.locator(".home-feature a").evaluateAll(links =>

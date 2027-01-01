@@ -113,6 +113,48 @@ body[data-page="ability"] .app-shell { width: calc(100% - 48px); }
   background: #171226d9;
 }
 .outline-button:hover { background: #302443; color: white; }
+/* Feature the commissioner's first announcement without repeating it below. */
+#announcementBanner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 13px 20px;
+  margin-bottom: clamp(14px,1.5vw,22px);
+  border-radius: 12px;
+  border: 1px solid #614781;
+  background: linear-gradient(110deg,#342052,#211732 65%,#1c152b);
+}
+.announcement-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #dec3ff;
+  font-weight: 750;
+  font-size: .73rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  border-right: 1px solid #70558f;
+  padding-right: 18px;
+}
+#homeAnnouncements {
+  margin: 0;
+  font-size: .97rem;
+  line-height: 1.5;
+  font-weight: 600;
+  color: #fff;
+  max-height: 6em;
+  overflow-y: auto;
+  min-width: 0;
+}
+#announcementBanner::after {
+  content: "";
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  transform: skew(-14deg);
+  background: repeating-linear-gradient(90deg,#ac83f480 0 4px,transparent 4px 7px);
+  flex: none;
+}
 /* Discord and the welcome area share a grid row, including the stats strip. */
 .home-layout {
   display: grid;
@@ -125,6 +167,8 @@ body[data-page="ability"] .app-shell { width: calc(100% - 48px); }
   flex-direction: column;
 }
 #homeDiscord {
+  grid-column: 2;
+  grid-row: 1;
   position: relative;
   min-height: 420px;
   overflow: hidden;
@@ -221,16 +265,17 @@ body[data-page="ability"] .app-shell { width: calc(100% - 48px); }
 .discord-invite:hover { background: #585ce0; }
 #homeStats {
   display: grid;
-  grid-template-columns: 1fr 1.45fr 1.22fr 1fr;
+  grid-template-columns: .96fr 1.21fr 1.36fr 1fr;
   background: linear-gradient(110deg,#231a35,#191425 66%);
   border: 1px solid #514165;
   border-radius: 0 0 16px 16px;
-  padding: 22px 0;
+  padding: 17px 0;
 }
 #homeStats > div {
   display: flex;
   min-width: 0;
   flex-direction: column;
+  justify-content: center;
   gap: 4px;
   padding: 0 clamp(13px,1.38vw,23px);
   border-left: 1px solid #55436f;
@@ -239,6 +284,24 @@ body[data-page="ability"] .app-shell { width: calc(100% - 48px); }
 #homeStats > div:first-child { border: none; }
 #homeStats span { color: var(--lilac); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; }
 #homeStats strong { font-size: clamp(.91rem,1.17vw,1.06rem); letter-spacing: -.02em; line-height: 1.3; }
+#homeStats .advance-stat { gap: 3px; }
+#advanceClock {
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--accent);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  word-spacing: .15em;
+}
+#advanceClock b {
+  color: #fff;
+  font-size: clamp(1.12rem,1.48vw,1.36rem);
+  font-weight: 730;
+  letter-spacing: -.025em;
+  margin-right: 1px;
+}
+#advanceAt { font-size: .78rem; color: #ded6eb; line-height: 1.45; }
 .tools-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0,1fr));
@@ -317,15 +380,41 @@ body[data-page="ability"] .app-shell { width: calc(100% - 48px); }
   font-size: 1rem;
 }
 .news-board .icon { color: var(--accent); width: 21px; height: 21px; }
-.news-board .helper-text, #homeEvent, #homeAnnouncements {
-  color: #c9c1d9;
+.news-board .helper-text, #homeEvent, #moreAnnouncements ul {
+  color: #d2cadf;
   font-size: .92rem;
   margin: 0;
 }
-#homeAnnouncements { margin: 0 0 18px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
-#homeAnnouncements ul { padding-left: 18px; margin: 0; }
-#homeAnnouncements li + li { margin-top: 8px; }
-#homeAnnouncements li::marker { color: var(--lilac); }
+.advance-schedule, #moreAnnouncements {
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+.advance-days {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: .89rem;
+}
+.advance-days span {
+  padding: 6px 10px;
+  border: 1px solid #4e405f;
+  border-radius: 7px;
+  background: #292138;
+  color: #e7ddfa;
+  font-size: .84rem;
+  font-weight: 650;
+}
+.advance-days .next-day { background: var(--accent); border-color: var(--accent); color: var(--ink); }
+.advance-days strong { margin-left: 5px; white-space: nowrap; font-size: .87rem; }
+#moreAnnouncements ul { padding-left: 18px; }
+#moreAnnouncements li + li { margin-top: 8px; }
+#moreAnnouncements li::marker { color: var(--lilac); }
+#hubSaveStatus:empty { display: none; }
+#hubSaveStatus { color: var(--accent-light); font-size: .94rem; margin-bottom: 0; }
+#announcementHint { margin: -2px 0 16px; }
 .hub-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8rem; color: #b8adc9; margin-top: auto; padding: 12px 0; border-top: 1px solid var(--line); }
 .hub-status button, .rules-tools button { font: 650 .88rem "Inter", sans-serif; text-transform: none; background: none; color: var(--lilac); border: none; text-decoration: underline; }
 #homeEvent { padding-bottom: 18px; }
@@ -583,7 +672,15 @@ body[data-commissioner="false"] #odds:has(#oddsControls[hidden]) { display: none
   .feature-links { gap: 8px; }
   .feature-links a, a.outline-button, .feature-links .brand-button { font-size: .82rem; padding: 11px; gap: 6px; }
   .feature-links .icon { width: 16px; height: 16px; }
+  #announcementBanner { display: block; padding: 11px 15px; }
+  #announcementBanner::after { display: none; }
+  .announcement-label { font-size: .65rem; gap: 7px; border: 0; padding: 0; }
+  .announcement-label .icon { width: 16px; height: 16px; }
+  #homeAnnouncements { font-size: .9rem; margin-top: 4px; }
+  #homeStats { grid-template-columns: .96fr 1.04fr; }
   #homeStats > div { padding: 0 12px; }
+  #advanceAt { font-size: .72rem; }
+  #advanceClock { word-spacing: .05em; }
   #homeStats span { font-size: .63rem; letter-spacing: .04em; }
   #homeStats strong { font-size: .88rem; }
   .home-layout { gap: 20px; }
@@ -629,4 +726,7 @@ body[data-commissioner="false"] #odds:has(#oddsControls[hidden]) { display: none
   .home-feature .feature-links .icon { display: none; }
   .tools-list small { font-size: .8rem; }
   #homeStats > div { padding-inline: 9px; }
+  #advanceClock { font-size: .69rem; }
+  #advanceClock b { font-size: 1rem; }
+  .advance-days span { padding: 5px 8px; }
 }
