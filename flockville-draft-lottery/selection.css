@@ -126,6 +126,22 @@
 }
 .sel-strip span { font-size: .89rem; }
 .sel-strip .sel-actions { margin-left: auto; }
+.sel-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 18px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 10px 10px 0;
+  background: #201a30;
+}
+.sel-notice.pending { border-color: #ffcb86; }
+#selection .sel-notice h4 { font: 680 .98rem/1.5 "Inter", sans-serif; }
+.sel-notice .sel-actions { gap: 14px; }
+.sel-notice a { display: inline-flex; align-items: center; min-height: 44px; font-size: .9rem; }
+#selection .sel-notice .sel-muted { margin: 2px 0; font-size: .87rem; }
 .sel-stats { display: grid; grid-template-columns: repeat(6,1fr); padding-inline: 0; row-gap: 20px; }
 .sel-stats > div { display: grid; gap: 4px; text-align: center; border-left: 1px solid var(--border); }
 .sel-stats > div:first-child { border: 0; }

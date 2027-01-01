@@ -2,7 +2,7 @@ const { test, expect } = require("@playwright/test");
 const S = require("../flockville-draft-lottery/team-selection");
 const guild = "1111122222333334444", role = "555555666666777778";
 function league(admin=true) {
-  const data = {board:S.empty(), revision:0, names:[], privateReads:0, bot:[], configured:true,servers:[{id:guild,name:"Flockville"}]};
+  const data = {board:S.empty(), revision:0, names:[], privateReads:0, bot:[], announcements:[], status:{version:0,delivered:0,message_id:null}, configured:true,servers:[{id:guild,name:"Flockville"}]};
   data.install = async page => {
     page.on("dialog",dialog=>dialog.accept());
     await page.route("https://ybortnssqkjvrzggmfeb.supabase.co/**",async route => {
@@ -17,7 +17,32 @@ function league(admin=true) {
         expect(req.headers().authorization).toBe("Bearer access");
         return ok([{revision:data.revision,board:data.board}]);
       }
+      if(path.endsWith("/flockville_selection_announcement")){
+        expect(req.headers().authorization).toBe("Bearer access");
+        expect(admin).toBe(true);
+        return ok([data.status]);
+      }
+      if(path.endsWith("/flockville-announce")){
+        expect(admin).toBe(true);
+        expect(req.headers().authorization).toBe("Bearer access");
+        data.announcements.push(input);
+        if(input.action==="check")return ok({ready:true});
+        expect(Object.keys(input).sort()).toEqual(["action","revision"]);
+        if(input.action==="retry"){
+          expect(input.revision).toBe(data.status.version);
+        }else{
+          expect(input.revision).toBe(data.revision);
+          data.names=input.action==="publish"?S.publicNames(data.board):[];
+          if(input.action==="reset")data.board=S.empty();
+          data.status.version=++data.revision;
+        }
+        if(data.failAnnouncement)return ok({revision:data.revision,warning:"Check channel permissions."});
+        data.status.delivered=data.status.version;
+        if(data.names.length)data.status.message_id="123456789012345678";
+        return ok({revision:data.revision,status:data.status});
+      }
       if(path.endsWith("/save_flockville_selection")){
+        expect(input.p_action).toBe("save");
         expect(req.headers().authorization).toBe("Bearer access");
         if(input.p_revision!==data.revision)return route.fulfill({status:409,json:{message:"Another commissioner updated the board. Reload before editing."}});
         if(input.p_action==="save")data.board=input.p_board;
@@ -79,6 +104,8 @@ test("members and signed-in non-commissioners receive names only",async({page})=
   await expect(page.locator("#selManage")).toBeHidden();
   expect(data.privateReads).toBe(0);
   expect(data.bot).toEqual([]);
+  expect(data.announcements).toEqual([]);
+  await expect(page.locator(".sel-notice")).toHaveCount(0);
 });
 
 test("role sync, guarantees, assignments, preview, publish, second device and unpublish",async({page,context})=>{
@@ -131,9 +158,16 @@ test("role sync, guarantees, assignments, preview, publish, second device and un
   await action("preview").click();
   await expect(page.locator("#selPreview li")).toHaveCount(6);
   await expect(page.locator("#selPreview")).not.toContainText(/Reserved|Chiefs|Giants|Top 10|Top 15|Coaches/);
+  expect(data.announcements).toEqual([]);
+  const privateVersion=data.revision;
   await action("publish").click();
   await saved(page);
   await expect(page.locator(".sel-strip")).toContainText("Order published");
+  expect(data.announcements).toEqual([{action:"publish",revision:privateVersion}]);
+  await expect(page.locator(".sel-notice")).toContainText("Order posted to Discord");
+  await expect(page.getByRole("link",{name:/View message/})).toHaveAttribute("href",
+    "https://discord.com/channels/715769614730133575/1389327755115495525/123456789012345678");
+  await fits(page);
   expect(data.names).toHaveLength(6);
   expect(JSON.stringify(data.names)).not.toMatch(/Reserved|NYG|KC|limit|1111122222/);
   await page.locator("#selManage").click();
@@ -145,6 +179,7 @@ test("role sync, guarantees, assignments, preview, publish, second device and un
   await expect(other.getByLabel("Team for @first")).toHaveValue("KC");
   await other.locator('[data-do="withdraw"]').click();
   await saved(other);
+  expect(data.announcements.at(-1).action).toBe("withdraw");
   expect(data.names).toEqual([]);
   await other.locator('.site-nav a[href="?page=history"]').click();
   await expect(other.locator("#selPrivate")).toBeEmpty();
@@ -198,4 +233,49 @@ test("missing Discord token leaves manual setup usable and stale writes cannot r
   await page.locator('[data-do="reset"]').click();
   await saved(page);
   expect(data.board).toEqual(S.empty());
+});
+
+test("Discord check is read-only and retry uses the published version after private edits and reload",async({page})=>{
+  const data=league();
+  data.board=S.draw(S.change(data.board,"add",null,"Avery, Quinn, Sam"));
+  data.failAnnouncement=true;
+  await manage(page,data);
+  const action=name=>page.locator('[data-do="'+name+'"]');
+  await action("check").click();
+  await expect(page.locator("#selStatus")).toContainText("Discord is ready");
+  expect(data.announcements).toEqual([{action:"check"}]);
+  expect(data.names).toEqual([]);
+  await action("publish").click();
+  await expect(page.locator("#selStatus")).toContainText("Discord update pending");
+  expect(data.names).toHaveLength(3);
+  await expect(action("retry")).toBeVisible();
+  await fits(page);
+  await action("reopen").click();
+  await saved(page);
+  await page.locator("#selRefresh").click();
+  await saved(page);
+  expect(data.revision).toBe(2);
+  data.failAnnouncement=false;
+  await action("retry").click();
+  await expect(page.locator("#selStatus")).toContainText("Discord is up to date.");
+  expect(data.announcements.at(-1)).toEqual({action:"retry",revision:1});
+  await expect(action("retry")).toHaveCount(0);
+  expect(data.revision).toBe(2);
+  expect(data.names).toHaveLength(3);
+  await fits(page);
+});
+
+test("cancelling publication leaves the draw private",async({page})=>{
+  const data=league();
+  data.board=S.draw(S.change(data.board,"add",null,"One, Two"));
+  await manage(page,data);
+  page.removeAllListeners("dialog");
+  page.once("dialog",async d=>{
+    expect(d.message()).toContain("Discord");
+    await d.dismiss();
+  });
+  await page.locator('[data-do="publish"]').click();
+  await expect(page.locator(".sel-strip")).toContainText("Unpublished");
+  expect(data.announcements).toEqual([]);
+  expect(data.names).toEqual([]);
 });

@@ -89,11 +89,12 @@
       return payload;
     }
 
-    async function fetchWithTimeout(resource, options) {
+    async function fetchWithTimeout(resource, options, timeout = 15000) {
       try {
-        return await fetchImpl(resource, { ...options, signal: AbortSignal.timeout(15000) });
+        return await fetchImpl(resource, { ...options, signal: AbortSignal.timeout(timeout) });
       } catch (error) {
         if (error.name === "TimeoutError" || error.name === "AbortError") {
+          if (timeout > 15000) throw new Error("Delivery is unconfirmed. Refresh the board before retrying.");
           throw new Error("Supabase did not respond within 15 seconds. Check your connection and try again.");
         }
         throw error;
@@ -126,7 +127,7 @@
         method: options.method || "GET",
         headers,
         ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
-      });
+      }, options.timeout);
       if (response.status === 401 && retry && token && session?.refresh_token) {
         await refreshSession();
         return request(path, options, false);
@@ -360,10 +361,23 @@
       return rows[0];
     }
 
-    async function saveSelection(revision, board, action) {
+    async function loadAnnouncement() {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      const rows = await request("/rest/v1/flockville_selection_announcement?id=eq.1&select=version,delivered,message_id");
+      return rows?.[0] || null;
+    }
+
+    async function announceSelection(action, revision) {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      return request("/functions/v1/flockville-announce", {
+        method:"POST", body:{action,revision}, timeout:40000,
+      });
+    }
+
+    async function saveSelection(revision, board) {
       if (!session?.access_token) throw new Error("Sign in as a commissioner.");
       const updated = await request("/rest/v1/rpc/save_flockville_selection", {
-        method: "POST", body: {p_revision: revision, p_board: action === "save" ? board : null, p_action: action},
+        method: "POST", body: {p_revision: revision, p_board: board, p_action: "save"},
       });
       if (updated !== revision + 1) throw new Error("Could not confirm this change. Reload the board.");
       return updated;
@@ -390,7 +404,7 @@
       isConfigured: () => Boolean(url && anonKey),
       loadHistory,
       loadDashboard,
-      loadTeamOrder, loadSelection, saveSelection, discordRoster,
+      loadTeamOrder, loadSelection, saveSelection, discordRoster, loadAnnouncement, announceSelection,
       saveDashboard,
       loadBroadcast,
       publishBroadcast,

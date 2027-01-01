@@ -8,6 +8,7 @@
   const verified = () => !!(client?.isConfigured() && client.isAuthenticated() && window.flockvilleHub?.isCommissioner());
   const fmt = t => new Date(t).toLocaleString();
   let board, revision, published = [], serial = 0, busy = false, editing = false;
+  let announcement = null;
   let discord = {}, teamFilter = "", teamStatus = "all";
   const note = (message="",problem=false) => {
     $("selStatus").textContent = message;
@@ -38,6 +39,7 @@
     editing = false;
     board = revision = undefined;
     discord = {};
+    announcement = null;
     teamStatus = "all";
     teamFilter = "";
     root.replaceChildren();
@@ -57,10 +59,13 @@
     try {
       if (!client?.isConfigured()) throw new Error("The selection board requires a league connection.");
       if (editing) {
-        const [priv,pub] = await Promise.all([client.loadSelection(),client.loadTeamOrder()]);
+        const [priv,pub,status] = await Promise.all([
+          client.loadSelection(), client.loadTeamOrder(), client.loadAnnouncement().catch(()=>null),
+        ]);
         if (ticket !== serial || !verified()) return;
         board = S.validate(priv.board);
         revision = priv.revision;
+        announcement = status;
         discord = {};
         renderPublic(pub);
         renderPrivate();
@@ -186,6 +191,28 @@
       </button>`;
     }).join("") || "<p>No matching teams.</p>";
   }
+  function announcementPanel() {
+    const id = announcement?.message_id;
+    const hasPost = /^[1-9][0-9]{14,20}$/.test(id || "");
+    const pending = announcement?.version > announcement?.delivered;
+    const channel = "https://discord.com/channels/715769614730133575/1389327755115495525";
+    const link = hasPost ? channel + "/" + id : channel;
+    const status = pending ? "Discord update pending" : !announcement ? "Discord status unavailable" :
+      hasPost && published.length ? "Order posted to Discord" : "Discord announcements";
+    const detail = pending ? (published.length ? "Retry the published order without changing the draw." :
+        "Retry to clear the old names from Discord.") :
+      !announcement ? "Refresh to check the latest delivery." :
+      hasPost ? "Republishing edits the same post without pinging members again." :
+      "Publishing mentions linked members. Manual names appear as text.";
+    return `<div class="sel-notice${pending?" pending":""}">
+      <div><h4>${status}</h4><p class="sel-muted">${detail}</p></div>
+      <div class="sel-actions">
+        <a href="${link}" target="_blank" rel="noopener noreferrer">${hasPost?"View message":"Open channel"} ↗</a>
+        ${pending ? button("retry","Retry Discord","primary") : button("check","Check Discord")}
+      </div>
+    </div>`;
+  }
+
   function renderPrivate() {
     if (!editing || !verified() || !board) return;
     const info = S.summary(board);
@@ -200,9 +227,10 @@
         <div class="sel-actions">
           ${names.length?button("preview","Preview order"):""}
           ${published.length?button("withdraw","Unpublish"):""}
-          ${names.length && !unchanged?button("publish","Publish order","gold"):""}
+          ${names.length && !unchanged?button("publish","Publish order","primary"):""}
         </div>
       </div>
+      ${announcementPanel()}
       <div class="sel-stats">
         ${[["Members",board.members.length],["Teams open",info.available.length],["Teams taken",32-info.available.length],
           [drawn?"Picks left":"Draw slots",drawn?info.pending.length:info.active.length],
@@ -216,7 +244,7 @@
       </div>
       <div class="sel-columns">
         <div class="sel-panel" id="selRosterPanel" tabindex="-1"><div class="sel-section"><h3>${drawn?"Selection order":"Member list"}</h3>
-          ${drawn?button("reopen","Reopen setup"):button("draw","Generate order","gold")}</div>
+          ${drawn?button("reopen","Reopen setup"):button("draw","Generate order","primary")}</div>
           <p class="sel-muted">${drawn?"Choose teams next to each member. Releasing a team reopens it without changing the order.":
             "Set a private Top 10 or Top 15 guarantee, or use Standard. Members with a team already assigned skip the draw."}</p>
           ${!drawn && info.waiting.length ? `<p class="sel-hint">${info.waiting.length} members will join the waitlist after the draw.</p>` : ""}
@@ -249,25 +277,63 @@
     lock(true);
     try {
       const next = make();
-      const updated = await client.saveSelection(revision,next,action);
+      let result;
+      if (action !== "save") {
+        note(action === "publish" ? "Publishing the order to the Hub and Discord…" : "Updating the Hub and Discord…");
+        result = await client.announceSelection(action,revision);
+        if (result?.revision !== revision + 1) throw new Error("Refresh to check the latest publication.");
+      }
+      const updated = result ? result.revision : await client.saveSelection(revision,next);
       if (!valid(ticket)) return;
       revision=updated;
       board=next;
       if (clearDraft && $("selEntry")) $("selEntry").value="";
       if (action==="reset") { discord={}; teamFilter="";teamStatus="all"; }
-      if (action!=="save") {
-        const result = await client.loadTeamOrder();
+      if (result) {
+        const latest = result.status || await client.loadAnnouncement().catch(()=>null);
         if (!valid(ticket)) return;
-        renderPublic(result);
+        announcement = latest;
+        const pub = await client.loadTeamOrder();
+        if (!valid(ticket)) return;
+        renderPublic(pub);
       }
       renderPrivate();
-      note(message);
+      if (result?.warning) {
+        note((action==="publish" ? "Order live on the Hub. " : "Order hidden on the Hub. ") +
+          "Discord update pending. " + result.warning, true);
+      } else {
+        note(message);
+      }
     } catch(e) {
       if (!valid(ticket)) return;
       renderPrivate();
       note(e.message,true);
     } finally { if (ticket===serial) lock(false); }
   }
+  async function checkDelivery(action) {
+    const ticket = serial;
+    const retry = action === "retry";
+    if (retry && !(announcement?.version > announcement?.delivered)) return;
+    lock(true);
+    note(retry ? "Retrying the published Discord update…" : "Checking channel permissions…");
+    try {
+      const result = await client.announceSelection(action, retry ? announcement.version : undefined);
+      if (!valid(ticket)) return;
+      if (!retry) {
+        if (!result?.ready) throw new Error("Could not confirm the bot permissions.");
+        note("Discord is ready. The bot can send messages and embed links in this channel.");
+        return;
+      }
+      if (result?.warning) throw new Error(result.warning);
+      if (result?.status?.delivered !== announcement.version) throw new Error("The order changed. Refresh the board.");
+      announcement = result.status;
+      renderPrivate();
+      note("Discord is up to date.");
+    } catch(e) {
+      if (valid(ticket)) note(e.message,true);
+    } finally { if (ticket === serial) lock(false); }
+  }
+
   async function connect(action, guild) {
     if (!verified() || busy || !board || board.order.length) return;
     const ticket=serial;
@@ -336,6 +402,7 @@
         target.scrollIntoView({block:"start"});
         return;
       }
+      case "check": case "retry": return checkDelivery(action);
       case "servers": case "sync": return connect(action);
       case "hold": return commit(()=>S.change(board,"hold",control.dataset.code));
       case "remove": return commit(()=>S.change(board,"remove",control.closest("[data-member]").dataset.member));
@@ -358,17 +425,19 @@
       }
       case "copy": return copy(S.publicNames(board));
       case "publish":
-        if (confirm("Publish the ranked names to everyone? This replaces any previous public order.")) {
-          commit(()=>board,"publish","The selection order is public.");
+        if (confirm("Publish the numbered order on the Hub and in the Flockville Discord channel? " +
+          (announcement?.message_id ? "This will update the existing post." : "Linked members will be mentioned.") +
+          " Teams, guarantees and the waitlist stay private.")) {
+          commit(()=>board,"publish","Order published on the Hub and Discord.");
         }
         return;
       case "withdraw":
-        if (confirm("Hide the published order? Your private board will stay saved.")) {
+        if (confirm("Hide the order on the Hub and clear the names from the Discord post? Your private board will stay saved.")) {
           commit(()=>board,"withdraw","Order unpublished.");
         }
         return;
       case "reset":
-        if(confirm("Clear the selection board, including every team choice and the published order? This cannot be undone. Draft lottery history is separate.")) {
+        if(confirm("Clear the selection board, every team choice and the published order on the Hub and Discord? This cannot be undone. Draft lottery history is separate.")) {
           commit(()=>S.empty(),"reset","Selection board cleared.",true);
         }
     }
