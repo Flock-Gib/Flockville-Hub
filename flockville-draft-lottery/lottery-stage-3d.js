@@ -112,7 +112,7 @@
     context.fill();
     if (logo) {
       try {
-        const box = center * 1.22;
+        const box = center * 1.26;
         const scale = Math.min(box / logo.naturalWidth, box / logo.naturalHeight);
         const width = logo.naturalWidth * scale;
         const height = logo.naturalHeight * scale;
@@ -199,7 +199,7 @@
 
   // A tiny procedural "photo studio" used only as an environment map so glossy
   // balls, chrome and glass get soft reflections without any image download.
-  function createStudioEnvironment(THREE, renderer, room = 0.62) {
+  function createStudioEnvironment(THREE, renderer, room = 0.19) {
     const envScene = new THREE.Scene();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const owned = [geometry];
@@ -223,10 +223,11 @@
       mesh.scale.set(...scale);
       envScene.add(mesh);
     };
-    front(9, [0, 8.5, 0], [6, 0.1, 4]);
-    front(5, [-8.5, 3.5, 3], [0.1, 4, 6]);
+    front(6, [0, 8.5, 0], [5, 0.1, 2]);
+    front(4, [-8.5, 3.5, 3], [0.1, 4, 2.2]);
     front(3.5, [8.5, 2.5, -1], [0.1, 3, 4]);
-    front(2.2, [0, 3, 9.5], [8, 3, 0.1]);
+    front(2.8, [0, 4, 9.5], [6, .65, 0.1]);
+    front(4.5, [6, 1, 9.5], [.9, 7, .1]);
     const floor = new THREE.MeshBasicMaterial({ color: 0xb8a8d8 });
     floor.color.multiplyScalar(room * 0.55);
     owned.push(floor);
@@ -288,26 +289,58 @@
       const spectator = Boolean(options.spectator);
       const compact = (container.parentElement?.clientWidth || root.innerWidth) < 620;
 
+      const lightMode = (root.navigator?.hardwareConcurrency || 8) <= 4;
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: true,
+        antialias: !lightMode,
         powerPreference: "low-power",
       });
-      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, compact ? 1.45 : 1.8));
+      // Software WebGL on older machines cannot afford two full PBR passes.
+      // Keep the same geometry and camera, but use a light reflection map.
+      const gl = renderer.getContext?.();
+      const device = gl?.getExtension?.("WEBGL_debug_renderer_info");
+      const software = Boolean(device && /SwiftShader|llvmpipe|software rasterizer/i.test(gl.getParameter(device.UNMASKED_RENDERER_WEBGL)));
+      let quality = software ? (compact ? 1 : .78) : Math.min(root.devicePixelRatio || 1, lightMode ? 1 : compact ? 1.45 : 1.8);
+      renderer.setPixelRatio(quality);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.AgXToneMapping;
-      renderer.toneMappingExposure = 1.15;
-      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = .98;
+      renderer.shadowMap.enabled = !lightMode && !software;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
-      const environment = track(createStudioEnvironment(THREE, renderer));
-      scene.environment = environment.texture;
-      // Glass reflects only the studio softboxes, so it reads as crisp highlights
-      // instead of a grey haze over the balls.
-      const glassEnvironment = track(createStudioEnvironment(THREE, renderer, 0.04));
+      let reflection;
+      if (software) {
+        const faces = Array.from({ length: 6 }, (_, side) => {
+          const face = createCanvas(128, 128);
+          const ctx = face.getContext("2d");
+          const gradient = ctx.createLinearGradient(0, 0, 0, 128);
+          for (const [at, color] of [[0,"#281a44"],[.28,"#9d8eb7"],[.48,"#f6e5ca"],[.52,"#433960"],[1,"#160f27"]]) {
+            gradient.addColorStop(at, color);
+          }
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, 128, 128);
+          ctx.fillStyle = "#fff7ea";
+          ctx.fillRect(side % 2 ? 12 : 86, 16, 9, 80);
+          ctx.fillRect(18, 15, 86, 5);
+          return face;
+        });
+        reflection = track(new THREE.CubeTexture(faces));
+        reflection.colorSpace = THREE.SRGBColorSpace;
+        reflection.needsUpdate = true;
+      } else scene.environment = track(createStudioEnvironment(THREE, renderer)).texture;
+      const finish = (params) => {
+        if (!software) return new THREE.MeshPhysicalMaterial(params);
+        const metal = params.metalness > .6;
+        return new THREE.MeshPhongMaterial({
+          color: params.color ?? 0xffffff, map: params.map || null,
+          emissive: params.emissive ?? 0, emissiveIntensity: params.emissiveIntensity ?? 1,
+          shininess: metal ? 75 : 46, specular: metal ? 0xffeed5 : 0x535268,
+          envMap: reflection, combine: THREE.MixOperation, reflectivity: metal ? .36 : .038,
+        });
+      };
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
       const hemisphere = new THREE.HemisphereLight(0xffffff, 0xd9cdf2, 0.6);
@@ -315,7 +348,7 @@
       const keyLight = new THREE.DirectionalLight(0xfff8f0, 2.4);
       keyLight.position.set(-3.5, 7, 5);
       keyLight.castShadow = true;
-      const shadowSize = compact ? 512 : 1024;
+      const shadowSize = compact ? 512 : 768;
       keyLight.shadow.mapSize.set(shadowSize, shadowSize);
       keyLight.shadow.camera.left = -3.4;
       keyLight.shadow.camera.right = 3.4;
@@ -356,16 +389,16 @@
       const outletDirection = new THREE.Vector3(0.6, -0.66, 0.45).normalize();
       const heroPosition = new THREE.Vector3(1.35, -0.15, 2.0);
 
-      const chrome = track(new THREE.MeshStandardMaterial({ color: 0xe9ecf3, metalness: 1, roughness: 0.16 }));
-      const brass = track(new THREE.MeshStandardMaterial({ color: 0xffc361, metalness: .95, roughness: .22 }));
-      const lightStrip = track(new THREE.MeshStandardMaterial({
+      const chrome = track(finish({ color: 0xe9ecf3, metalness: 1, roughness: 0.16 }));
+      const brass = track(finish({ color: 0xffc361, metalness: .95, roughness: .22 }));
+      const lightStrip = track(finish({
         color: 0xffc670, emissive: 0xffb032, emissiveIntensity: .65, roughness: .24, metalness: .6,
       }));
-      const paint = track(new THREE.MeshPhysicalMaterial({
+      const paint = track(finish({
         color: 0x422181, roughness: 0.24, metalness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.12,
       }));
-      const pearl = track(new THREE.MeshPhysicalMaterial({
-        color: 0x352b52, roughness: 0.17, metalness: .78, clearcoat: 0.6, clearcoatRoughness: 0.2,
+      const pearl = track(finish({
+        color: 0x261845, roughness: 0.32, metalness: .36, clearcoat: 0.42, clearcoatRoughness: 0.16,
       }));
       // Additive "reflection only" glass: it can brighten but never darken or hide
       // the balls behind it, so transparent sorting cannot swallow them. Alpha is
@@ -376,20 +409,39 @@
         blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
         blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       };
-      const glass = track(new THREE.MeshPhysicalMaterial({
-        color: 0x000000, roughness: 0.04, metalness: 0, envMap: glassEnvironment.texture, envMapIntensity: 1.4,
-        side: THREE.DoubleSide, ...lightenBlending,
-      }));
-      glass.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <dithering_fragment>",
-          "#include <dithering_fragment>\n  gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 1.0);\n  gl_FragColor.a = max(max(gl_FragColor.r, gl_FragColor.g), gl_FragColor.b);",
-        );
-      };
-      const rim = track(new THREE.ShaderMaterial({
-        uniforms: { tint: { value: new THREE.Color(0xc9b6ff) }, strength: { value: 0.55 } },
-        vertexShader: "varying vec3 vNormal; varying vec3 vView; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
-        fragmentShader: "uniform vec3 tint; uniform float strength; varying vec3 vNormal; varying vec3 vView; void main(){ float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 3.0); vec3 c = clamp(tint * f * strength, 0.0, 1.0); gl_FragColor = vec4(c, max(max(c.r, c.g), c.b)); }",
+      // A front glass surface reflects three softboxes in eye space. This
+      // avoids a second cube-map bake, double reflections and alpha sorting
+      // between the front and back of the globe. Leave the sightline clear.
+      const glass = track(new THREE.ShaderMaterial({
+        vertexShader: `
+          varying vec3 nEye;
+          varying vec3 vEye;
+          void main() {
+            vec4 point = modelViewMatrix * vec4(position, 1.);
+            nEye = normalMatrix * normal;
+            vEye = -point.xyz;
+            gl_Position = projectionMatrix * point;
+          }`,
+        fragmentShader: `
+          varying vec3 nEye;
+          varying vec3 vEye;
+          float boxLight(vec2 uv, vec2 center, vec2 size) {
+            vec2 d = abs(uv - center) - size;
+            return 1. - smoothstep(-.025, .055, max(d.x, d.y));
+          }
+          void main() {
+            vec3 N = normalize(nEye), V = normalize(vEye);
+            vec3 R = reflect(-V, N);
+            float edge = pow(1. - clamp(dot(N,V), 0., 1.), 2.7);
+            vec2 uv = R.xy / max(.56, R.z + .8);
+            float side = boxLight(uv, vec2(-.82,.32), vec2(.06,.41));
+            float top = boxLight(uv, vec2(-.12,.69), vec2(.39,.046));
+            float strip = boxLight(uv, vec2(.87,.32), vec2(.038,.28));
+            vec3 glow = vec3(.58,.47,1.) * (.76 * edge + .01);
+            glow += vec3(.89,.87,1.) * (.40 * side + .24 * top);
+            glow += vec3(1.,.80,.44) * .39 * strip;
+            gl_FragColor = vec4(glow, max(max(glow.r,glow.g),glow.b));
+          }`,
         ...lightenBlending,
       }));
 
@@ -406,10 +458,6 @@
       addMesh(new THREE.SphereGeometry(chamberRadius, 64, 48), glass, (mesh) => {
         mesh.position.copy(chamberCenter);
         mesh.renderOrder = 2;
-      });
-      addMesh(new THREE.SphereGeometry(chamberRadius + 0.005, 64, 48), rim, (mesh) => {
-        mesh.position.copy(chamberCenter);
-        mesh.renderOrder = 3;
       });
       // Support hoop sits in the silhouette plane (behind/around the globe edge).
       addMesh(new THREE.TorusGeometry(chamberRadius + 0.07, 0.045, 12, 96), chrome, (mesh) => {
@@ -431,7 +479,7 @@
       });
       const pedestalProfile = [
         [0, -1.2], [0.64, -1.2], [0.68, -1.25], [0.72, -1.42], [0.82, -1.64],
-        [1.0, -1.86], [1.22, -2.0], [1.3, -2.04], [1.3, plinthTop], [0, plinthTop],
+        [1.0, -1.86], [1.22, -2.0], [1.3, -2.04], [1.3, plinthTop + .012], [0, plinthTop + .012],
       ].map(([x, y]) => new THREE.Vector2(x, y));
       addMesh(new THREE.LatheGeometry(pedestalProfile, 72), paint, (mesh) => {
         mesh.castShadow = true;
@@ -507,9 +555,6 @@
       addMesh(new THREE.TubeGeometry(tubeCurve, 64, tubeRadius, 24, false), glass, (mesh) => {
         mesh.renderOrder = 2;
       });
-      addMesh(new THREE.TubeGeometry(tubeCurve, 64, tubeRadius + 0.004, 24, false), rim, (mesh) => {
-        mesh.renderOrder = 3;
-      });
       const collar = (point, tangent) => addMesh(new THREE.TorusGeometry(tubeRadius + 0.02, 0.03, 10, 40), chrome, (mesh) => {
         mesh.position.copy(point);
         mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent.clone().normalize());
@@ -564,8 +609,8 @@
       });
 
       // Team balls: opaque, color-managed team-color textures with a white patch.
-      const ballGeometry = track(new THREE.SphereGeometry(ballRadius, 48, 32));
-      const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const ballGeometry = track(new THREE.SphereGeometry(ballRadius, lightMode ? 32 : 48, lightMode ? 22 : 32));
+      const anisotropy = Math.min(lightMode ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
       const decalCanvas = createCanvas(192, 192);
       const heroDecalCanvas = createCanvas(384, 384);
       let logos = root.lotteryTeamBranding?.getLoadedLogos?.() || {};
@@ -595,8 +640,8 @@
           entry = { canvas: ballCanvas, texture: makeTexture(ballCanvas), branding };
           textureByKey.set(branding.key, entry);
         }
-        const material = track(new THREE.MeshPhysicalMaterial({
-          map: entry.texture, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06,
+        const material = track(finish({
+          map: entry.texture, roughness: .32, metalness: 0, clearcoat: .58, clearcoatRoughness: .105,
         }));
         const mesh = new THREE.Mesh(ballGeometry, material);
         mesh.castShadow = true;
@@ -639,7 +684,7 @@
       const medallionTexture = makeTexture(medallionCanvas);
       const medallionGeometry = track(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 72));
       medallionGeometry.rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
-      const medallionFace = track(new THREE.MeshPhysicalMaterial({
+      const medallionFace = track(finish({
         map: medallionTexture, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08,
       }));
       const medallion = new THREE.Mesh(medallionGeometry, [chrome, medallionFace, chrome]);
@@ -827,8 +872,8 @@
         const pulse = mix ? .5 + .5 * Math.sin(stageTime * 3.8) : 0;
         lightStrip.emissiveIntensity = .68 + .75 * pulse + intensity;
         rimLight.intensity = 1.6 + pulse * .75 + intensity * 1.2;
-        keyLight.intensity = 2.4 - .48 * focus + .5 * intensity;
-        bounce.intensity = 3.8 + 2.3 * intensity;
+        keyLight.intensity = 2.25 - .55 * focus + .25 * intensity;
+        bounce.intensity = 3.5 + 1.7 * intensity;
         const arc = mix ? .042 * Math.sin(stageTime * 1.25) * (1 - focus) : 0;
         aim.copy(viewTarget).lerp(subject, focus);
         eye.copy(viewDirection).applyAxisAngle(up, arc + shot.pan * focus);
@@ -1010,13 +1055,31 @@
         } catch {}
       };
 
+      let slowFrames = 0;
+      let settledFrames = 0;
       function renderFrame() {
         frame = 0;
         if (disposed) return;
         try {
           const now = root.performance?.now?.() ?? Date.now();
+          // A static winner and reduced motion need only occasional paints
+          // for late decal loads. Keep the presentation clock independent.
+          const resting = reducedMotion || (phase === "revealed" && !extraction && !transfers.length);
+          settledFrames = resting ? settledFrames + 1 : 0;
+          const minInterval = settledFrames > 8 ? 160 : software ? 48 : lightMode ? 30 : 0;
+          if (now - lastTime < minInterval || !container.clientWidth) {
+            frame = root.requestAnimationFrame(renderFrame);
+            return;
+          }
           const delta = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
           lastTime = now;
+          if (delta > .06 && !resting) slowFrames++;
+          else slowFrames = Math.max(0, slowFrames - 1);
+          if (slowFrames >= 5 && quality > .68) {
+            quality = Math.max(.68, quality * .74);
+            renderer.setPixelRatio(quality);
+            slowFrames = 0;
+          }
           // Use wall time for the shot but bounded steps for collisions, so
           // a slow GPU cannot make the camera lag behind the winner card.
           stageTime = now / 1000;
@@ -1069,6 +1132,7 @@
         prepareTeam,
         setPhase(nextPhase) {
           if (disposed) return;
+          settledFrames = 0;
           if (nextPhase === "mixing") {
             finishExtraction();
             releaseHero();

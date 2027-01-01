@@ -9,40 +9,45 @@ function backend({ records = {}, admin = true, missing = false } = {}) {
     records, dashboard: { season_year: 2027, announcements: "Welcome to Flockville\nDraft night soon", event_title: "League draft", event_at: null },
     room: null, broadcasts: [], corrections: [], audit: [], failBroadcast: false,
   };
-  data.install = async (page) => page.route(HOST, async (route) => {
-    const request = route.request();
-    const url = request.url();
-    const input = request.method() === "POST" ? request.postDataJSON() : null;
-    let json;
-    if (url.includes("/auth/")) json = { id: "admin", email: "admin@example.com" };
-    else if (url.includes("/is_flockville_admin")) json = admin;
-    else if (url.includes("/correct_flockville_history")) {
-      data.corrections.push(input);
-      const before = data.records[input.p_year];
-      data.audit.unshift({ id: 1, season_year: input.p_year, action: input.p_record ? "UPDATE" : "DELETE",
-        reason: input.p_reason, before_record: before, after_record: input.p_record, created_at: new Date().toISOString() });
-      if (input.p_record) data.records[input.p_year] = input.p_record;
-      else delete data.records[input.p_year];
-      json = input.p_record || before;
-    } else if (url.includes("/publish_flockville_live")) {
-      data.broadcasts.push(input);
-      data.room = { run_id: input.p_run_id, season_year: input.p_year, total: input.p_total,
-        status: input.p_status, picks: input.p_picks, revision: (data.room?.revision || 0) + 1, updated_at: new Date().toISOString() };
-      json = data.room;
-    } else if (url.includes("/flockville_live?")) {
-      if (data.failBroadcast) return route.fulfill({ status: 503, json: { message: "Connection unavailable" } });
-      json = data.room ? [data.room] : [];
-    } else if (url.includes("/flockville_dashboard")) {
-      if (missing) return route.fulfill({ status: 404, json: { message: "Table not installed" } });
-      if (input) data.dashboard = input;
-      json = [data.dashboard];
-    } else if (url.includes("/draft_lottery_audit")) json = data.audit;
-    else if (input) {
-      input.forEach(({ season_year, record }) => { data.records[season_year] = record; });
-      json = input;
-    } else json = Object.entries(data.records).map(([year, record]) => ({ season_year: Number(year), record }));
-    return route.fulfill({ status: 200, json });
-  });
+  data.install = async (page) => {
+    // Keep the mock publisher and spectator on the same offline clock.
+    // The preview and WebGL renderer are also exercised in stage-3d.spec.js.
+    await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
+    return page.route(HOST, async (route) => {
+      const request = route.request();
+      const url = request.url();
+      const input = request.method() === "POST" ? request.postDataJSON() : null;
+      let json;
+      if (url.includes("/auth/")) json = { id: "admin", email: "admin@example.com" };
+      else if (url.includes("/is_flockville_admin")) json = admin;
+      else if (url.includes("/correct_flockville_history")) {
+        data.corrections.push(input);
+        const before = data.records[input.p_year];
+        data.audit.unshift({ id: 1, season_year: input.p_year, action: input.p_record ? "UPDATE" : "DELETE",
+          reason: input.p_reason, before_record: before, after_record: input.p_record, created_at: new Date().toISOString() });
+        if (input.p_record) data.records[input.p_year] = input.p_record;
+        else delete data.records[input.p_year];
+        json = input.p_record || before;
+      } else if (url.includes("/publish_flockville_live")) {
+        data.broadcasts.push(input);
+        data.room = { run_id: input.p_run_id, season_year: input.p_year, total: input.p_total,
+          status: input.p_status, picks: input.p_picks, revision: (data.room?.revision || 0) + 1, updated_at: new Date().toISOString() };
+        json = data.room;
+      } else if (url.includes("/flockville_live?")) {
+        if (data.failBroadcast) return route.fulfill({ status: 503, json: { message: "Connection unavailable" } });
+        json = data.room ? [data.room] : [];
+      } else if (url.includes("/flockville_dashboard")) {
+        if (missing) return route.fulfill({ status: 404, json: { message: "Table not installed" } });
+        if (input) data.dashboard = input;
+        json = [data.dashboard];
+      } else if (url.includes("/draft_lottery_audit")) json = data.audit;
+      else if (input) {
+        input.forEach(({ season_year, record }) => { data.records[season_year] = record; });
+        json = input;
+      } else json = Object.entries(data.records).map(([year, record]) => ({ season_year: Number(year), record }));
+      return route.fulfill({ status: 200, json });
+    });
+  };
   return data;
 }
 
@@ -242,7 +247,6 @@ test("canceling a finalized import preserves history; approving records an expli
 test("a rehearsal is local and immediately gives way to a real broadcast", async ({ page }) => {
   const server = backend({ admin: false });
   await server.install(page);
-  await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
   await page.goto("/?page=live");
   await expect(page.locator("#liveStatus")).toContainText("No broadcast yet");
   const original = await page.evaluate(() => localStorage.getItem("flockvilleDraftLotteryHistory"));
