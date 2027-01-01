@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 test.beforeEach(async ({ page }) => {
   await page.route("**/supabase-config.js", (route) => route.fulfill({ contentType: "application/javascript", body: "window.FLOCKVILLE_SUPABASE_CONFIG = {};" }));
 });
@@ -16,19 +17,29 @@ async function loadPreview(page) {
 }
 
 for (const width of [1280, 390]) {
-  test(`hero and static machine stay centered and usable at ${width}px`, async ({ page }, testInfo) => {
+  test(`header fits and static machine stays centered and usable at ${width}px`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "Fixed viewport coverage runs once.");
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/?page=ability");
     const hero = page.locator(".hero");
-    for (const selector of [".brand-mark", ".hero h1", ".hero-actions"]) {
-      const bounds = await page.locator(selector).boundingBox();
-      expect(Math.abs(bounds.x + bounds.width / 2 - width / 2)).toBeLessThan(2);
+    await page.evaluate(() => document.fonts.ready);
+    const mast = await hero.locator(".mast-inner").boundingBox();
+    expect(Math.abs(mast.x + mast.width / 2 - width / 2)).toBeLessThan(2);
+    const controls = width < 1024
+      ? [".brand-mark", ".hero-actions", ".nav-toggle"]
+      : [".brand-mark", ".site-nav", ".hero-actions"];
+    let right = mast.x;
+    for (const selector of controls) {
+      const bounds = await hero.locator(selector).boundingBox();
+      expect(bounds.x).toBeGreaterThanOrEqual(right);
+      right = bounds.x + bounds.width;
+      expect(right).toBeLessThanOrEqual(mast.x + mast.width + 1);
     }
+    await expect(hero.locator("h1")).toHaveText("FLOCKVILLE HUB");
     await expect(hero.locator(".hero-logo")).toBeVisible();
     await expect(hero.locator(".logo-motion-toggle")).toBeHidden();
-    await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+    await goToSection(page, "Lottery");
     const illustration = page.locator(".machine-illustration");
     await expect(illustration).toBeVisible();
     await expect(illustration).toHaveAttribute("aria-hidden", "true");
@@ -176,31 +187,31 @@ test("text and form boundaries meet contrast targets", async ({ page }) => {
 test("dark component states remain readable across editors, dialogs, history, recovery, and guide", async ({ page }) => {
   await loadPreview(page);
   await page.locator("#setupLockBtn").click();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await page.locator("#newHistoryBtn").click();
   await page.locator("#saveManualHistoryBtn").click();
   expect(await contrastFailures(page)).toEqual([]);
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+  await goToSection(page, "Lottery");
   await page.locator("#overrideNumberOneBtn").click();
   await page.locator("#cancelFlagOverrideBtn").focus();
   expect(await contrastFailures(page)).toEqual([]);
   await page.locator("#cancelFlagOverrideBtn").click();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await page.locator("#recoveryText").fill("invalid JSON");
   await page.locator("#previewRecoveryBtn").click();
   expect(await contrastFailures(page)).toEqual([]);
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+  await goToSection(page, "Lottery");
   await page.locator("#startLotteryBtn").click();
   await page.locator("#skipAnimationBtn").click();
   await expect(page.locator("#statusText")).toContainText("complete");
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Results" }).click();
+  await goToSection(page, "Results");
   await page.locator("#generateBracketBtn").click();
   await page.locator("#finalizeSeasonBtn").click();
   await expect(page.locator("#finalizeDialog")).toBeVisible();
   expect(await contrastFailures(page)).toEqual([]);
   await page.locator("#cancelFinalizeBtn").click();
   expect(await contrastFailures(page)).toEqual([]);
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Ability Guide" }).click();
+  await goToSection(page, "Ability Guide");
   expect(await contrastFailures(page)).toEqual([]);
   await page.goto("/info.html");
   expect(await contrastFailures(page)).toEqual([]);

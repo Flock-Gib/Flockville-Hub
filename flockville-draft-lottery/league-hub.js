@@ -67,6 +67,7 @@
     const archive = archiveNotice();
     const news = client?.isConfigured() && !dashboardLoaded
       ? (dashboardLoading ? "Loading…" : "Temporarily unavailable") : "";
+    $("hubStatus").setAttribute("aria-busy", String(dashboardLoading));
     $("hubRetry").hidden = dashboardLoading || (!news && !canRetryArchive());
     $("hubRetry").textContent = !news && canRetryArchive() ? "Retry archive" : "Retry";
     $("memberResults").hidden = admin;

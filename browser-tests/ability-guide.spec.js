@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 
 test("favorites persist and comparison supports up to three complete entries", async ({ page }) => {
   await page.goto("/?page=ability");
@@ -123,9 +124,9 @@ test("ability chart searches all records, sorts, filters, and pages without losi
   await page.keyboard.press("Enter");
   await expect(rows.first().locator("dd").first()).toHaveText("N/A — X-Factors do not tier");
   await expect(rows.first().locator("dd").last()).toHaveText("Verified");
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery", exact: true }).click();
+  await goToSection(page, "Lottery");
   await expect(page.locator("#draw")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Ability Guide" }).click();
+  await goToSection(page, "Ability Guide");
   await expect(page.locator("#abilityGuideHeading")).toBeFocused();
   await expect(page.getByLabel("Search abilities")).toHaveValue("Bazooka");
   await expect(rows).toHaveCount(1);
@@ -151,7 +152,9 @@ for (const width of [360, 768, 1280, 1920]) {
     const layout = await page.evaluate(() => {
       const wrapper = document.querySelector(".ability-table-wrap");
       const shell = document.querySelector(".app-shell").getBoundingClientRect();
-      const nav = document.querySelector(".site-nav").getBoundingClientRect();
+      const nav = document.querySelector(".mast-inner").getBoundingClientRect();
+      const controls = [...document.querySelectorAll(".mast-inner a, .mast-inner button")]
+        .filter(element => element.getClientRects().length);
       const overflow = [...document.querySelectorAll(".ability-guide td, .ability-guide input, .ability-guide select, .ability-guide button")]
         .filter((element) => element.getClientRects().length && element.scrollWidth > element.clientWidth + 1)
         .map((element) => element.textContent);
@@ -160,7 +163,7 @@ for (const width of [360, 768, 1280, 1920]) {
         shellWidth: shell.width,
         chartWidth: wrapper.clientWidth,
         chartScrollWidth: wrapper.scrollWidth,
-        linksVisible: [...document.querySelectorAll(".site-nav a")].every((link) => {
+        linksVisible: controls.length >= 3 && controls.every((link) => {
           const box = link.getBoundingClientRect();
           return box.left >= nav.left && box.right <= nav.right + 1;
         }),

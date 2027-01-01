@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 const history = require("../flockville-draft-lottery/lottery-history.js");
 
 async function mockArchive(page, { records = {}, admin = true } = {}) {
@@ -98,7 +99,7 @@ test("admin sets a password after one email-link login, then signs in with it an
   await expect(page.locator("#supabasePasswordSetup")).toBeHidden();
   await seedPendingDraw(page);
   await expect(page.locator("#lotterySaveStatus")).toContainText("not yet in Supabase");
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await page.locator("#supabaseEmail").fill(user.email);
   await page.locator("#supabasePassword").fill("Test password 123!");
   await page.locator("#supabasePassword").press("Enter");
@@ -214,7 +215,7 @@ test("imported flags are checked against original-team history without changing 
     })),
   });
   await page.locator("#importJsonBtn").click();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+  await goToSection(page, "Lottery");
   await expect(page.locator("#teamCrossCheck")).toContainText("Buffalo Bills: loaded previous #1 was checked");
   await expect(page.locator("#teamCrossCheck")).toContainText("restriction is overridden; it keeps its slot");
   await expect(page.locator("#protectionSource")).toContainText("#1 — Arizona Cardinals");
@@ -243,7 +244,7 @@ test("a failed completed-draw save stays pending and Retry cloud save confirms t
   await expect.poll(() => page.evaluate(() =>
     JSON.parse(localStorage.getItem("flockvilleCloudPendingYears")))).toEqual(["2026"]);
   cloud.failWrites(false);
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await page.locator("#cloudRetryBtn").click();
   await expect(page.locator("#cloudSyncState")).toContainText("Saved to Supabase and confirmed: 2026");
   expect(cloud.records["2026"].finalOrder).toHaveLength(8);
@@ -257,24 +258,24 @@ test("page navigation has distinct URLs, preserves lottery setup, and supports o
   await expect(page.locator("#setup")).toBeVisible();
   await expect(page.locator("#ability-guide")).toBeHidden();
   await page.locator("#loadDemoBtn").click();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Ability Guide" }).click();
+  await goToSection(page, "Ability Guide");
   await expect(page).toHaveURL(/\?page=ability/);
   await expect(page.locator("#ability-guide")).toBeVisible();
   await expect(page.locator("#setup")).toBeHidden();
   await expect(page.locator('.site-nav [aria-current="page"]')).toHaveText("Ability Guide");
   await page.reload();
   await expect(page.locator("#ability-guide")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "How it works" }).click();
+  await goToSection(page, "How it works");
   await page.reload();
   await expect(page.locator("#how-it-works")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+  await goToSection(page, "Lottery");
   await expect(page.locator("#teamTableBody tr")).toHaveCount(8);
   await page.reload();
   await expect(page.locator("#teamTableBody tr")).toHaveCount(8);
   await page.goto("/#history");
   await expect(page.locator("#history")).toBeVisible();
   await expect(page.locator("#results")).toBeHidden();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Results" }).click();
+  await goToSection(page, "Results");
   await expect(page.locator("#results")).toBeVisible();
   await expect(page.locator("#history")).toBeHidden();
   await page.goBack();
@@ -339,15 +340,15 @@ test("switching pages during a reveal preserves the draw and saved results", asy
   await page.locator("#manualProtectionToggle").check();
   await page.locator("#setupLockBtn").click();
   await page.locator("#startLotteryBtn").click();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await expect(page.locator("#history")).toBeVisible();
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Lottery" }).click();
+  await goToSection(page, "Lottery");
   await page.locator("#skipAnimationBtn").click();
   await expect(page.locator("#statusText")).toContainText("complete");
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Results" }).click();
+  await goToSection(page, "Results");
   await expect(page.locator("#resultsGrid .result-card")).toHaveCount(8);
   await page.reload();
   await expect(page.locator("#resultsGrid .result-card")).toHaveCount(8);
-  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "History" }).click();
+  await goToSection(page, "History");
   await expect(page.locator("#historyYearSelect")).not.toHaveValue("");
 });

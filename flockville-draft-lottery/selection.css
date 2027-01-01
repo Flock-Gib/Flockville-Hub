@@ -107,7 +107,7 @@
 #selection #selStatus.sel-error {
   position: sticky;
   z-index: 4;
-  top: 68px;
+  top: calc(var(--mast-height) + 6px);
   border: 1px solid var(--danger-border);
   border-radius: 8px;
   padding: 10px;
@@ -208,24 +208,21 @@
     grid-template-columns: 1fr 1fr;
     gap: 6px;
     position: sticky;
-    top: 64px;
+    top: var(--mast-height);
     z-index: 3;
     padding: 5px 0;
     background: var(--bg);
   }
-  .sel-columns .sel-panel { scroll-margin-top: 122px; }
+  .sel-columns .sel-panel { scroll-margin-top: calc(var(--mast-height) + 60px); }
   #selection #selStatus.sel-error ~ #selPrivate .sel-jumps { position: static; }
   .sel-columns { grid-template-columns: minmax(0,1fr); }
   #selTeams { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 850px) {
   .sel-input { grid-template-columns: minmax(0,1fr); }
-  .sel-jumps { top: 0; }
-  .sel-columns .sel-panel { scroll-margin-top: 58px; }
   .sel-stats { grid-template-columns: repeat(3,1fr); }
   .sel-stats > div:nth-child(4) { border: none; }
   .sel-hero { background-position: 78% 35%; }
-  #selection #selStatus.sel-error { top: 5px; }
 }
 @media (max-width: 680px) {
   #selTeams { grid-template-columns: repeat(2,minmax(0,1fr)); }

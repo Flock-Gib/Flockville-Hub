@@ -1,5 +1,6 @@
 const fs = require("node:fs/promises");
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 const history = require("../flockville-draft-lottery/lottery-history.js");
 const HOST = "https://ybortnssqkjvrzggmfeb.supabase.co/**";
 
@@ -62,12 +63,12 @@ test("home is public, shows real league updates and hides commissioner editing",
   await expect(page.locator("#homeAnnouncements")).toContainText("Welcome to Flockville");
   await expect(page.locator("#homeEvent")).toHaveText("League draft · Time to be announced");
   await expect(page.locator("#hubSaveBtn")).toBeHidden();
-  await page.getByRole("navigation").getByRole("link", { name: "Lottery", exact: true }).click();
+  await goToSection(page, "Lottery");
   await expect(page.locator("#setup")).toBeHidden();
   await expect(page.locator("#startLotteryBtn")).toBeHidden();
-  await page.getByRole("navigation").getByRole("link", { name: "Results", exact: true }).click();
+  await goToSection(page, "Results");
   await expect(page.locator("#memberResults")).toContainText("Bears");
-  await page.getByRole("navigation").getByRole("link", { name: "History", exact: true }).click();
+  await goToSection(page, "History");
   await expect(page.locator("#newHistoryBtn")).toBeHidden();
   await expect(page.locator("#supabasePasswordSignInBtn")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize().width);
@@ -79,7 +80,7 @@ test("commissioner publishes escaped dashboard content with confirmed save", asy
   await server.install(page);
   await page.goto("/#access_token=access&refresh_token=refresh");
   await expect(page.locator("body")).toHaveAttribute("data-commissioner", "true");
-  await page.getByRole("navigation").getByRole("link", { name: "Home", exact: true }).click();
+  await goToSection(page, "Home");
   await page.locator("#home details summary").click();
   await page.locator("#hubSeason").fill("2028");
   await page.locator("#hubAnnouncements").fill('<img src=x onerror="alert(1)">\nLeague news');
@@ -98,7 +99,7 @@ test("missing upgrade and interrupted, stale or failed broadcasts have explicit 
   await server.install(page);
   await page.goto("/");
   await expect(page.locator("#hubStatus")).toContainText("run the updated supabase/schema.sql");
-  await page.getByRole("navigation").getByRole("link", { name: "Watch live" }).click();
+  await goToSection(page, "Watch live");
   await expect(page.locator("#liveStatus")).toContainText("No broadcast yet");
   server.room = { run_id: "one", season_year: 2027, total: 8, status: "live", picks: [],
     revision: 1, updated_at: "2020-01-01T00:00:00Z" };
@@ -124,7 +125,7 @@ test("a separate spectator receives only revealed picks and the completed broadc
   await expect(spectator.locator("#liveStatus")).toContainText("No broadcast yet");
   await page.goto("/#access_token=access&refresh_token=refresh");
   await expect(page.locator("body")).toHaveAttribute("data-commissioner", "true");
-  await page.getByRole("navigation").getByRole("link", { name: "Lottery", exact: true }).click();
+  await goToSection(page, "Lottery");
   await page.locator("#loadDemoBtn").click();
   await page.locator("#manualProtectionToggle").check();
   await page.locator("#setupLockBtn").click();
@@ -181,7 +182,7 @@ test("an interrupted reveal retains the already-broadcast prefix without saving 
   await server.install(page);
   await page.goto("/#access_token=access&refresh_token=refresh");
   await expect(page.locator("body")).toHaveAttribute("data-commissioner", "true");
-  await page.getByRole("navigation").getByRole("link", { name: "Lottery", exact: true }).click();
+  await goToSection(page, "Lottery");
   await page.locator("#loadDemoBtn").click();
   await page.locator("#manualProtectionToggle").check();
   await page.locator("#setupLockBtn").click();

@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 
 const source = "https://discord.com/widget?id=715769614730133575&theme=dark";
 
@@ -14,9 +15,8 @@ test.beforeEach(async ({ page }) => {
 test("only Home mounts the Discord widget and dashboard refreshes keep it in place", async ({ page }) => {
   await page.goto("/?page=rules");
   const frame = page.locator("#homeDiscord iframe");
-  const menu = page.getByRole("navigation", { name: "Main sections" });
   await expect(frame).toHaveCount(0);
-  await menu.getByRole("link", { name: "Home" }).click();
+  await goToSection(page, "Home");
   await expect(frame).toHaveAttribute("src", source);
   await expect(frame).toHaveAttribute("title", "Flockville Discord server");
   await expect(frame).toHaveAttribute("referrerpolicy", "no-referrer");
@@ -27,7 +27,7 @@ test("only Home mounts the Discord widget and dashboard refreshes keep it in pla
     return node.isConnected;
   })).toBe(true);
   await expect(frame).toHaveCount(1);
-  await menu.getByRole("link", { name: "Conversions" }).click();
+  await goToSection(page, "Conversions");
   await expect(frame).toHaveCount(0);
   await page.goBack();
   await expect(frame).toBeVisible();
@@ -77,7 +77,7 @@ test("a blocked widget leaves a direct invite and usable navigation with consist
   await expect(page.locator(".site-nav a")).toHaveText(tabs);
   await expect(logo).toHaveAttribute("src", still);
   await expect(page.locator("footer img")).toHaveAttribute("src", still);
-  await page.getByRole("link", { name: "Team selection" }).click();
+  await goToSection(page, "Team selection");
   await expect(page.locator("body")).toHaveAttribute("data-page", "selection");
   await expect(logo).toHaveAttribute("src", still);
   await page.getByRole("button", { name: "Play logo animation" }).click();

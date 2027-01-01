@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 
 // No real user or database changes. Exercise both guest and local modes.
 async function guest(page, offline = () => false) {
@@ -114,8 +115,8 @@ test("league ability filters survive navigation, deep links and reset", async ({
   await expect(page).toHaveURL(/policy=banned/);
   await page.reload();
   await expect(rows).toHaveCount(5);
-  await page.locator(".site-nav a[href='?page=history']").click();
-  await page.locator(".site-nav a[href='?page=ability']").click();
+  await goToSection(page, "History");
+  await goToSection(page, "Ability Guide");
   await expect(page.locator("#abilityPolicy")).toHaveValue("banned");
   await page.locator("#abilityPolicy").selectOption("limited");
   await page.locator("#abilitySearch").fill("deadeye");
@@ -190,16 +191,16 @@ test("a failed archive read is distinct from an empty archive and can recover wi
   await expect(page.locator("#homeStats")).toContainText("Archive unavailable");
   await expect(page.locator("#homeStats")).not.toContainText("0 saved seasons");
   await expect(page.locator("#homeAnnouncements")).toContainText("Week 1");
-  await page.locator('.site-nav a[href="?page=history"]').click();
+  await goToSection(page, "History");
   await expect(page.locator("#historySearchSummary")).toHaveText("Archive unavailable");
-  await page.locator('.site-nav a[href="?page=results"]').click();
+  await goToSection(page, "Results");
   await expect(page.locator("#memberResults")).toContainText("Archive unavailable");
-  await page.locator('.site-nav a[href="?page=home"]').click();
+  await goToSection(page, "Home");
   unavailable = false;
   await page.getByRole("button",{name:"Retry archive"}).click();
   await expect(page.locator("#hubRetry")).toBeHidden();
   await expect(page.locator("#homeStats")).toContainText("0 saved seasons");
   expect(dashboardRequests).toBe(1);
-  await page.locator('.site-nav a[href="?page=history"]').click();
+  await goToSection(page, "History");
   await expect(page.locator("#historySearchSummary")).toContainText("No saved seasons yet.");
 });

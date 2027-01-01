@@ -34,13 +34,13 @@ The separate one-page game day reference is `assets/league/quick-reference.pdf`.
 - Trade list builder with Discord-ready copy export
 - **Required trades** — after each draw the app lists ordered pick swaps needed to turn the pre-lottery ownership order into the lottery ownership order; one click adds them to the trade list
 - **Past Lotteries** — every completed lottery is saved by season year (date run, final order, odds, required trades) with view/delete per year and history JSON export/import
-- **Guided layout** — separate Home, League rules, Conversions, Ability Guide, Lottery, Results, History, Watch live and How it works pages, a step-by-step flow tracker, a per-team odds table, and result cards showing pre-lottery slot and movement
+- **Guided layout** — separate Home, Team selection, League rules, Conversions, Ability Guide, Lottery, Results, History, Watch live and How it works pages, a step-by-step flow tracker, a per-team odds table, and result cards showing pre-lottery slot and movement
 - **Enhanced trade cards** — each card shows from/to teams, assets, notes, timestamp, and manual/auto-generated badge
 - **Lottery history** — full draw order per finalized season, linked to the rule version in effect
 - **Season Discord export** — copy any individual season as a Discord announcement; copy all seasons at once
 - **Ability Guide** — full-width chart with quick position filters, search across every field, and sorting by all nine chart fields; browse 25 entries at a time and expand full silver/gold requirements and notes. Tablets and phones use readable cards rather than a horizontally clipped table. Position order defaults to a football depth-chart sequence.
 - **Optional Supabase archive** — everyone can look up year-keyed lottery history; authorized league admins can publish it across browsers while local storage and JSON backups continue to work
-- Dark FLOCKVILLE HUB theme with a centered header, league-supplied animated purple raven logo and pause control, and responsive navigation with every tab visible on mobile
+- The Hub and Full Guide share a sticky header with the animated purple raven and its pause control. League groups the rules, conversions and ability guide. Draft center groups the lottery, results and instructions. On smaller screens, Menu opens all ten destinations in one panel. Use Tab or the arrow keys to navigate open groups and Escape to dismiss them.
 - A Flockville-themed static lottery machine appears before and after the draw and when 3D is unavailable; reduced-motion users see a still reveal
 - Separate shareable pages for the ability guide, lottery, results, history, and help; navigation keeps an in-progress draw on the page
 - **Rule tracking** — active rules are always visible; every settings change creates a versioned rule snapshot

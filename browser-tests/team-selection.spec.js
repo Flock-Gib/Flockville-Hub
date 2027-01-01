@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { goToSection } = require("./main-navigation");
 const S = require("../flockville-draft-lottery/team-selection");
 const guild = "1111122222333334444", role = "555555666666777778";
 function league(admin=true) {
@@ -73,7 +74,7 @@ async function manage(page,data) {
   await data.install(page);
   await page.goto("/#access_token=access&refresh_token=refresh");
   await expect(page.locator("body")).toHaveAttribute("data-commissioner","true");
-  await page.locator('.site-nav a[href="?page=selection"]').click();
+  await goToSection(page, "Team selection");
   await page.locator("#selManage").click();
   await expect(page.locator("#selPrivate .sel-stats")).toBeVisible();
 }
@@ -99,7 +100,7 @@ test("members and signed-in non-commissioners receive names only",async({page})=
   await expect(page.locator("#selection")).not.toContainText(/HiddenMember|Top 10|Top 15|Team for/);
   await fits(page);
   await page.goto("/#access_token=access&refresh_token=refresh");
-  await page.locator('.site-nav a[href="?page=selection"]').click();
+  await goToSection(page, "Team selection");
   await expect(page.locator("#selNames li")).toHaveCount(2);
   await expect(page.locator("#selManage")).toBeHidden();
   expect(data.privateReads).toBe(0);
@@ -181,7 +182,7 @@ test("role sync, guarantees, assignments, preview, publish, second device and un
   await saved(other);
   expect(data.announcements.at(-1).action).toBe("withdraw");
   expect(data.names).toEqual([]);
-  await other.locator('.site-nav a[href="?page=history"]').click();
+  await goToSection(other, "History");
   await expect(other.locator("#selPrivate")).toBeEmpty();
   await other.locator("#supabaseSignOutBtn").click();
   await expect(other.locator("body")).toHaveAttribute("data-commissioner","false");
