@@ -86,3 +86,20 @@ test("a missing menu script leaves all ten links available", async ({ page }) =>
   await page.locator('#siteNav a[href="?page=ability"]').click();
   await expect(page.locator("#ability-guide")).toBeVisible();
 });
+
+test("a new page starts below the header even after scrolling another section", async ({ page }) => {
+  await page.goto("/?page=rules");
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of ["Ability Guide", "League rules"]) {
+    await page.evaluate(() => window.scrollTo({ top: 300, behavior: "instant" }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    await goToSection(page, name);
+    const layout = await page.evaluate(() => ({
+      scroll: window.scrollY,
+      header: document.querySelector(".hub-mast").getBoundingClientRect().bottom,
+      heading: document.activeElement.getBoundingClientRect().top,
+    }));
+    expect(layout.scroll).toBe(0);
+    expect(layout.heading).toBeGreaterThanOrEqual(layout.header);
+  }
+});

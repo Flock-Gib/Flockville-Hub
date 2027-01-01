@@ -22,7 +22,9 @@
       const element = anchor ? document.getElementById(anchor) : null;
       const target = element?.closest("section[data-page]")?.dataset.page === page ? element : null;
       if (target) target.scrollIntoView();
-      else window.scrollTo(0, 0);
+      // Replacing a short page with a long one can pull the viewport down to
+      // the footer. Start the new page at the top without an animated rewind.
+      else window.scrollTo({ top: 0, left: 0, behavior: "instant" });
       const heading = target?.matches("h2,h3") ? target
         : (target || document.querySelector(`section[data-page="${page}"]`))?.querySelector("h2,h3");
       if (heading) {
