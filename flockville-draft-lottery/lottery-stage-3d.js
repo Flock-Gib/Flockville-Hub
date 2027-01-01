@@ -395,10 +395,12 @@
         color: 0xffc670, emissive: 0xffb032, emissiveIntensity: .65, roughness: .24, metalness: .6,
       }));
       const paint = track(finish({
-        color: 0x422181, roughness: 0.24, metalness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.12,
+        color: 0x5832a5, roughness: .24, metalness: .32, clearcoat: .9, clearcoatRoughness: .12,
+        emissive: 0x51337c, emissiveIntensity: .45,
       }));
       const pearl = track(finish({
-        color: 0x261845, roughness: 0.32, metalness: .36, clearcoat: 0.42, clearcoatRoughness: 0.16,
+        color: 0x8775a9, roughness: .26, metalness: .54, clearcoat: .52, clearcoatRoughness: .16,
+        emissive: 0x5c4681, emissiveIntensity: .46,
       }));
       // Additive "reflection only" glass: it can brighten but never darken or hide
       // the balls behind it, so transparent sorting cannot swallow them. Alpha is
@@ -642,6 +644,8 @@
         }
         const material = track(finish({
           map: entry.texture, roughness: .32, metalness: 0, clearcoat: .58, clearcoatRoughness: .105,
+          // Low lavender fill preserves the curvature of dark jerseys in shadow.
+          emissive: 0x473b72, emissiveIntensity: .3,
         }));
         const mesh = new THREE.Mesh(ballGeometry, material);
         mesh.castShadow = true;
