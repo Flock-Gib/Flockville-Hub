@@ -1,13 +1,13 @@
-name: Draft night verification
+name: Verify published draft-night files
 on:
   push:
     branches: ['verify/draft-night-a992cd8']
 permissions:
   contents: read
 jobs:
-  draft-night:
+  public-files:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,10 +15,44 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci --ignore-scripts
-      - run: npx --no-install playwright install --with-deps chromium
-      - name: Check the commissioner and viewer together with CDN rendering enabled
+      - name: Verify the public HTML and draft-night assets against the reviewed version
+        working-directory: flockville-draft-lottery
         run: |
-          sed '/await page.route("https:\/\/cdn.jsdelivr.net\/\*\*"/d' browser-tests/league-hub.spec.js >browser-tests/online.spec.js
-          sed '/await page.route("https:\/\/cdn.jsdelivr.net\/\*\*"/d' browser-tests/animation.spec.js >browser-tests/online-draw.spec.js
-          npx --no-install playwright test browser-tests/online.spec.js browser-tests/online-draw.spec.js --grep 'separate spectator|normal reveals|fast reveals|rerun and interrupted' --workers=1 --reporter=line
+          node <<'JS'
+          const fs = require("node:fs");
+          const live = "https://flockvillecfm.app/";
+          async function check(path) {
+            const file = path.split("?")[0] || "index.html";
+            const url = new URL(path, live);
+            const result = await fetch(url, { signal: AbortSignal.timeout(12000) });
+            if (!result.ok) throw Error("HTTP "+result.status+" on "+file);
+            if (file === "index.html") {
+              const html=await result.text();
+              if (!html.includes('id="livePreview"') || !html.includes('lottery-show.js?v=1')) throw Error("Awaiting new homepage");
+            } else if (!fs.readFileSync(file).equals(Buffer.from(await result.arrayBuffer()))) {
+              throw Error("Version mismatch on "+file);
+            }
+          }
+          (async()=>{
+            const files = ["?page=live", "lottery-show.js?v=1", "lottery-show.css?v=1", "lottery-stage-3d.js?v=night1",
+              "app.js?v=night1", "league-hub.js?v=night1", "assets/team-logos/manifest.json", "assets/league/draft-studio.jpg",
+              ...Object.values(require("./assets/team-logos/manifest.json").logos)];
+            for(let attempt=0;attempt<12;attempt++){
+              try {
+                for(let i=0;i<files.length;i+=4)await Promise.all(files.slice(i,i+4).map(check));
+                console.log("Confirmed",files.length,"published files including Watch live and all 32 local mascot images.");
+                return;
+              } catch(e){
+                console.log(e.message, e.cause?.code || "");
+                if(attempt===3 || attempt===11) {
+                  try {
+                    const alt=await fetch("https://madden-draft-lotter.onrender.com/?page=live",{signal:AbortSignal.timeout(10000)});
+                    console.log("Render public page",alt.status,"preview present",(await alt.text()).includes('id="livePreview"'));
+                  } catch (err) { console.log("Render public page",err.message,err.cause?.code || ""); }
+                }
+                if(attempt===11)throw e;
+                await new Promise(resolve=>setTimeout(resolve,12000));
+              }
+            }
+          })().catch(e=>{console.error(e.message);process.exitCode=1});
+          JS
