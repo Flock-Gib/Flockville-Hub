@@ -1,0 +1,23 @@
+name: Draft night verification
+on:
+  push:
+    branches: ['verify/draft-night-a992cd8']
+permissions:
+  contents: read
+jobs:
+  draft-night:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npx --no-install playwright test browser-tests/league-hub.spec.js browser-tests/animation.spec.js --workers=2 --reporter=line
+      - if: success() || failure()
+        run: npx --no-install playwright test browser-tests/stage-3d.spec.js --project=desktop --workers=1 --reporter=line

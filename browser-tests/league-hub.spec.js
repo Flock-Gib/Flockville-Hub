@@ -238,3 +238,67 @@ test("canceling a finalized import preserves history; approving records an expli
   expect(server.corrections[0].p_reason).toBe("Correct transcribed original team");
   expect(server.records[2026].finalOrder[0].team).toBe("Jets");
 });
+
+test("a rehearsal is local and immediately gives way to a real broadcast", async ({ page }) => {
+  const server = backend({ admin: false });
+  await server.install(page);
+  await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
+  await page.goto("/?page=live");
+  await expect(page.locator("#liveStatus")).toContainText("No broadcast yet");
+  const original = await page.evaluate(() => localStorage.getItem("flockvilleDraftLotteryHistory"));
+  await expect(page.locator("#live .night-audio")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#live .night-audio").click();
+  await expect(page.locator("#live .night-audio")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#livePreview").click();
+  await expect(page.locator("#watchSignal")).toHaveText("Preview");
+  await expect(page.locator("#liveWinner")).toContainText("Cleveland Browns", { timeout: 9000 });
+  await expect(page.locator("#watchOwner")).toContainText("Indianapolis Colts");
+  await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /cle\.png$/);
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  server.room = { run_id: "public", status: "live", season_year: 2027, total: 8, picks: [],
+    revision: 1, updated_at: new Date().toISOString() };
+  await expect(page.locator("#watchSignal")).toHaveText("Live");
+  await expect(page.locator("#livePreview")).toBeHidden();
+  await expect(page.locator("#liveWinner")).not.toContainText("Cleveland");
+  expect(await page.evaluate(() => localStorage.getItem("flockvilleDraftLotteryHistory"))).toBe(original);
+  expect(server.broadcasts).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("published picks reveal once, catch up on skip and reset for a new run", async ({ page }) => {
+  const server = backend({ admin: false });
+  await server.install(page);
+  await page.addInitScript(() => {
+    window.reveals = [];
+    window.addEventListener("DOMContentLoaded", () => {
+      window.createLotteryStage3d = async () => ({
+        setPhase() {}, reveal(p) { window.reveals.push(p.team); }, dispose() {},
+      });
+    });
+  });
+  await page.route("**/gsap.min.js", (route) => route.abort());
+  server.room = { run_id: "one", season_year: 2027, total: 3, status: "live", picks: [],
+    revision: 5, updated_at: new Date().toISOString() };
+  await page.goto("/?page=live");
+  await expect(page.locator("#watchSignal")).toHaveText("Live");
+  server.room = { ...server.room, revision: 6, picks: [{ team: "Ravens", owner: "Bills", pick: 1 }] };
+  await expect(page.locator("#watchStudio")).toHaveAttribute("data-cue", "extracting");
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  await expect(page.locator("#watchOwner")).toContainText("Bills");
+  await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /bal\.png$/);
+  await expect(page.locator("#livePicks li")).toHaveCount(1);
+  expect(await page.evaluate(() => window.reveals)).toEqual(["Ravens"]);
+  server.room = { ...server.room, revision: 8, picks: [...server.room.picks,
+    { team: "Bills", owner: "Bills", pick: 2, cpuLocked: true },
+    { team: "<b>Custom</b>", owner: "Giants", pick: 3 }], status: "complete" };
+  await expect(page.locator("#livePicks li")).toHaveCount(3);
+  await expect(page.locator("#livePicks b")).toHaveCount(0);
+  await expect(page.locator("#watchTeam")).toHaveText("<b>Custom</b>");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  server.room = { ...server.room, run_id: "two", revision: 1, picks: [], status: "live" };
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  server.room = { ...server.room, revision: 2, picks: [{ team: "Giants", owner: "Giants", pick: 1 }] };
+  await expect(page.locator("#watchTeam")).toHaveText("Giants");
+  await expect(page.locator("#watchCanvas")).toBeHidden();
+  expect(await page.evaluate(() => window.reveals)).toEqual(["Ravens"]);
+});

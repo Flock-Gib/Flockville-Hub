@@ -1,0 +1,183 @@
+/* The studio and score strip are shared by the commissioner and Watch live. */
+#live .section-heading, .night-actions, .night-bar, .night-board > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.night-actions { justify-content: flex-start; gap: 8px; min-width: 0; }
+.night-actions .button, .night-set .button { min-height: 44px; }
+.night-audio[aria-pressed="true"] { border-color: #ffc865; color: #ffdf99; }
+.night-audio::before { content: ""; width: 8px; height: 8px; border: 1px solid currentColor; border-radius: 50%; display: inline-block; margin-right: 7px; }
+.night-audio[aria-pressed="true"]::before { background: currentColor; }
+#liveStatus, #live .helper-text { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+#liveStatus { margin: 12px 0 18px; }
+.night-layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 365px); gap: 16px; }
+.night-set, .night-board {
+  --brass: #ffda89;
+  border: 1px solid #5d4d77;
+  border-radius: 16px;
+  background: #100d1d;
+  min-width: 0;
+  overflow: hidden;
+  box-shadow: 0 14px 42px #06041166;
+}
+.night-set { isolation: isolate; position: relative; container-type: inline-size; }
+.lottery-stage.night-set { display: block; margin-inline: auto; padding: 0; max-width: 1100px; }
+.night-bar {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 13px clamp(14px, 2vw, 24px);
+  background: linear-gradient(110deg, #38225c, #1e1634 52%, #151020);
+  border-bottom: 1px solid #bda3e652;
+}
+.night-bar, .night-bar .eyebrow, .night-strip > div > p:first-child, #winnerPick {
+  font: 800 .79rem/1.4 "Inter", sans-serif;
+  color: var(--brass);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.night-bar .eyebrow, .night-strip p { margin: 0; }
+.night-bar > :last-child { color: #f8f3ff; letter-spacing: .055em; }
+#watchSignal::before {
+  content: "";
+  display: inline-block;
+  width: .65em; height: .65em;
+  background: currentColor;
+  margin-right: .65em;
+  border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
+}
+#watchStudio[data-mode="live"] #watchSignal { color: #ff9eab; }
+#watchStudio[data-mode="preview"] .night-bar { background: #533812; }
+.night-set .stage-progress {
+  position: absolute; z-index: 3; margin: 0; width: 100%; height: 4px; border: 0; border-radius: 0;
+}
+.night-set .stage-progress::-webkit-progress-value { background: linear-gradient(90deg,#ac7aff,#ffcf68); }
+.night-view {
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  height: clamp(310px, 51vw, 525px);
+  height: clamp(310px, 58cqw, min(58svh, 590px));
+  background: #201238 url("assets/league/draft-studio.jpg") center / 100% 100% no-repeat;
+}
+.night-view::before, .night-haze, .night-foil, .night-wings { position: absolute; inset: 0; pointer-events: none; }
+.night-view::before {
+  content: ""; z-index: -1; opacity: .65;
+  background: radial-gradient(ellipse at 50% 45%, #987fe35c, #0a05151f 55%, #15092777);
+  transition: opacity .45s ease;
+}
+.night-set[data-cue="extracting"] .night-view::before { opacity: 1; background: radial-gradient(ellipse, #a473dd42, #10081aaa 82%); }
+.night-haze {
+  inset: 40% -15% 0; z-index: -1;
+  background: radial-gradient(ellipse 33% 19% at 29% 55%, #cfadff50, transparent),
+    radial-gradient(ellipse 30% 12% at 68% 66%, #c3a1f94d, transparent);
+  filter: blur(10px);
+}
+.night-set:is([data-cue="mixing"],[data-cue="extracting"]) .night-haze { animation: drift 6s ease-in-out infinite alternate; }
+@keyframes drift { from { transform: translateX(-8%); } to { transform: translateX(8%) scaleY(1.15); } }
+.night-view .lottery-3d, #watchCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+#watchCanvas canvas { display: block; width: 100%; height: 100%; }
+.night-view [hidden], #livePreview[hidden] { display: none; }
+.night-view .machine-illustration { height: min(100%, 380px); }
+.night-view .machine-orb { width: min(272px, 68cqw, 69%); border-color: #ccb27e; }
+.night-fallback { width: 100%; height: 100%; display: grid; place-items: center; }
+.night-fallback > * { grid-area: 1 / 1; }
+.night-fallback img { width: min(76%, 460px); height: auto; max-height: 86%; object-fit: contain; filter: drop-shadow(0 16px 20px #0a0320aa); }
+#watchCanvas:not([hidden]) + .night-fallback { visibility: hidden; }
+#watchBall { display: none; }
+#watchStudio:is([data-cue="mixing"],[data-cue="extracting"],[data-cue="settling"]) .night-fallback > img { display: none; }
+#watchStudio:is([data-cue="mixing"],[data-cue="extracting"],[data-cue="settling"]) #watchBall {
+  display: grid; place-items: center; width: min(52cqw, 208px); aspect-ratio: 1;
+  border: 5px solid #fdd582; border-radius: 50%; font: italic 800 clamp(3rem,10cqw,6rem)/1 var(--display);
+  background: radial-gradient(circle at 32% 22%, #fdf4ff, #9453da 12%, #46117e 48%, #130425 77%);
+  box-shadow: inset -8px -10px 28px #140522aa, 0 22px 35px #12022699;
+  animation: toss .86s ease-in-out infinite alternate;
+}
+@keyframes toss { from { transform: translate(-12%,-8%) rotate(-18deg); } to { transform: translate(14%,8%) rotate(22deg); } }
+#watchStudio[data-cue="extracting"] #watchBall { animation: turn-ball 1.5s ease-out both; }
+@keyframes turn-ball { from { transform: scale(.5) rotate(-320deg); } to { transform: scale(1.12) rotate(0deg); } }
+.night-wings { display: none; z-index: 2; align-items: center; justify-content: space-between; overflow: hidden; }
+.night-set[data-first="true"][data-cue="revealed"] .night-wings { display: flex; }
+.night-wings i {
+  width: min(29%, 28vh); height: 46%;
+  filter: drop-shadow(0 5px 12px #2c0c55);
+  animation: spread-wing .62s ease-out both;
+}
+.night-wings i::before {
+  content: ""; display: block; height: 100%;
+  background: linear-gradient(136deg, #fff4b5 9%, #f0b64f 39%, #82440a 65%, #ffc756 82%);
+  clip-path: polygon(0 0,78% 25%,100% 66%,97% 78%,74% 37%,95% 87%,72% 61%,53% 56%,32% 38%,68% 48%,20% 30%,8% 16%,64% 36%,11% 12%);
+}
+.night-wings i:last-child::before { transform: scaleX(-1); }
+@keyframes spread-wing { 0% { opacity: 0; transform: scale(.4) translateY(25%); } 100% { opacity: .95; transform: none; } }
+.night-foil { z-index: 3; overflow: hidden; }
+.night-foil i { position: absolute; top: -14px; width: 6px; height: 12px; background: linear-gradient(120deg,#fff8c2,#e3982e 65%,#ffd89c); }
+.night-strip {
+  display: flex; align-items: center; justify-content: center; gap: clamp(14px, 3cqw, 26px);
+  min-height: 134px; width: 100%; padding: 17px clamp(12px, 3cqw, 28px);
+  background: linear-gradient(110deg,#321958,#20133a 46%,#161124);
+  border: 0; border-top: 3px solid #d6acee; border-radius: 0;
+  box-shadow: none; text-align: left; overflow-wrap: anywhere;
+}
+.night-set[data-first="true"][data-cue="revealed"] .night-strip { border-color: var(--brass); background: linear-gradient(110deg,#5c4218,#302040 47%,#1a102c); }
+.night-strip > div { min-width: 0; }
+.night-strip .team-badge { width: clamp(66px, 13cqw, 100px); height: auto; aspect-ratio: 1; flex: none; margin: 0; border-width: 3px; }
+.night-strip .team-badge img { width: 84%; height: 84%; }
+.night-strip .team-badge[hidden] + div { text-align: center; }
+.night-strip h3, .night-strip .machine-text {
+  font: italic 800 clamp(1.9rem, 6cqw, 3.6rem)/1 var(--display);
+  text-transform: uppercase; text-align: inherit; color: #fff; padding: 0; margin: .08em 0; letter-spacing: .006em;
+}
+.night-strip p:last-child, .night-strip #winnerOwner { color: #e5daf4; line-height: 1.4; font-size: clamp(.85rem, 2.2cqw, 1rem); }
+.night-strip[data-trade="true"] p:last-child, .night-strip[data-trade="true"] #winnerOwner { color: var(--brass); font-weight: 700; }
+.night-set .presentation-controls { margin: 0; padding: 18px 12px 6px; align-items: center; }
+.night-set > :is(.helper-text,.status-text) { padding: 0 18px; max-width: 80ch; margin: 12px auto 17px; }
+.night-board { display: flex; flex-direction: column; }
+.night-board > div { padding: 13px 16px; background: #211832; border-bottom: 1px solid var(--line); }
+.night-board h3 { margin: 0; color: white; font: italic 800 1.45rem/1.15 var(--display); text-transform: uppercase; }
+#watchCount { color: var(--brass); font-weight: 700; font-variant-numeric: tabular-nums; }
+#watchEmpty { margin: 18px; color: var(--muted); line-height: 1.5; }
+#livePicks { margin: 0; align-content: start; gap: 0; overflow-y: auto; max-height: min(67svh, 650px); scrollbar-color: #8062a1 #1a1424; }
+#livePicks:empty { display: none; }
+#livePicks li {
+  display: grid; align-items: center; grid-template-columns: 36px 1fr; gap: 12px;
+  border: 0; border-bottom: 1px solid #3b3051; border-radius: 0;
+  padding: 12px 15px; line-height: 1.4;
+}
+#livePicks li:last-child { background: #2f2047; box-shadow: inset 3px 0 var(--brass); }
+#livePicks li:last-child strong { color: var(--brass); }
+#livePicks small { display: block; color: #d0c2e7; font-size: .83rem; }
+#livePicks .team-badge { margin: 0; width: 34px; height: 34px; border: 0; font-size: .74rem; }
+#livePicks .team-badge img { width: 82%; height: 82%; }
+#live:fullscreen { padding: clamp(14px, 2.4vw, 42px); }
+#live:fullscreen .night-view { height: clamp(290px, 100svh - 375px, 70svh); }
+@media (max-width: 900px) {
+  .night-layout { grid-template-columns: minmax(0,1fr); }
+  #livePicks { max-height: 400px; }
+}
+@media (max-width: 600px) {
+  #live.panel { padding: 16px 12px; }
+  #live .night-actions { width: 100%; }
+  #live .night-actions .button, .night-set .button { padding-inline: 10px; flex: 1 1 auto; font-size: .83rem; }
+  .night-set .presentation-controls { gap: 8px; }
+  .night-set .presentation-controls select { width: 105px; }
+}
+@container (max-width: 485px) {
+  .night-set .night-bar { gap: 4px 12px; }
+  .night-set .night-bar, .night-set .night-bar .eyebrow, .night-strip > div > p:first-child, #winnerPick { font-size: .7rem; letter-spacing: .055em; }
+  .night-strip { min-height: 119px; }
+  .night-view { height: clamp(260px, 86cqw, 355px); }
+  .night-view .machine-illustration { transform: scale(.8); }
+  .night-wings i { width: 21%; height: 29%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .night-set *, .night-view::before { animation: none !important; transition: none !important; }
+}

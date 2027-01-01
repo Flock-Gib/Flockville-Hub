@@ -1313,6 +1313,7 @@ function getRevealLabel(result) {
 function renderWinnerBadge(teamName) {
   const badge = els.winnerBadge;
   if (!badge) return;
+  if (globalThis.flockvilleShow) return globalThis.flockvilleShow.badge(badge, teamName);
   if (!teamName || !lotteryTeamBranding) {
     badge.hidden = true;
     badge.textContent = "";
@@ -1345,6 +1346,8 @@ function renderLotteryStage() {
   if (state.isRunning) return;
   const result = state.results.at(-1);
   renderWinnerBadge(result?.team);
+  const strip = els.winnerBadge?.closest?.(".night-strip");
+  if (strip) strip.dataset.trade = String(Boolean(result && result.owner !== result.team));
   els.machineOrb.dataset.phase = result ? "complete" : "ready";
   els.stageProgress.max = state.results.length || 1;
   els.stageProgress.value = state.results.length;
@@ -2598,6 +2601,7 @@ function saveLotteryToHistory(results, runContext) {
 function skipLotteryAnimation() {
   if (!activePresentation) return;
   activePresentation.skip = true;
+  globalThis.flockvilleShow?.silence();
   activePresentation.wake?.();
 }
 
@@ -2674,12 +2678,13 @@ async function animateLottery(results, runContext) {
     els.stageProgress.max = results.length;
     els.stageProgress.value = 0;
     try {
+      globalThis.flockvilleShow?.prepare();
       const createStage = globalThis.createLotteryStage3d;
       lotteryTeamBranding?.loadLogoManifest?.();
       if (createStage) {
         // Decorative pool: one ball per team, sorted by name so ball placement
         // never hints at the precomputed order.
-        const teams = [...new Set(results.map((result) => result.team))]
+        const teams = [...new Set(results.filter((row) => !row.cpuLocked).map((result) => result.team))]
           .sort((a, b) => String(a).localeCompare(String(b)));
         activeLotteryStage3d = await createStage(
           els.lottery3d,
@@ -2699,6 +2704,12 @@ async function animateLottery(results, runContext) {
     for (const result of results) {
       if (presentation.cancelled) return;
       const placement = getRevealLabel(result);
+      const first = result.pick === 1;
+      const effects = (phase) => globalThis.flockvilleShow?.cue(els.lotteryStage, phase, {
+        first, fast: els.animationSpeed.value === "fast",
+        skip: presentation.skip || presentation.cancelled,
+        traded: phase === "revealed" && result.owner !== result.team,
+      });
       els.drawProgress.textContent = `Pick ${result.pick} of ${results.length} · ${runContext.year}`;
       els.winnerPick.textContent = `${placement} · Pick #${result.pick}`;
       els.machineText.textContent = placement === "Lottery reveal" ? "Mixing the chamber" : "Setting the order";
@@ -2706,17 +2717,22 @@ async function animateLottery(results, runContext) {
       renderWinnerBadge(null);
       if (placement === "Lottery reveal") {
         setLotteryPresentationPhase("mixing");
-        await presentationPause(presentation, 1100);
+        effects("mixing");
+        await presentationPause(presentation, first ? 1950 : 1550);
+        if (presentation.cancelled) return;
         setLotteryPresentationPhase("settling");
-        await presentationPause(presentation, 500);
+        effects("settling");
+        await presentationPause(presentation, 450);
+        if (presentation.cancelled) return;
         els.extractedBall.textContent = String(result.pick);
         try {
-          activeLotteryStage3d?.reveal(result, { kind: "draw" });
+          activeLotteryStage3d?.reveal(result, { kind: "draw", seconds: first ? 2.75 : 2.55 });
         } catch {
           disableLotteryStage3d();
         }
         setLotteryPresentationPhase("extracting");
-        await presentationPause(presentation, 1100);
+        effects("extracting");
+        await presentationPause(presentation, first ? 2750 : 2550);
       }
       if (presentation.cancelled) return;
       els.extractedBall.textContent = String(result.pick);
@@ -2732,6 +2748,7 @@ async function animateLottery(results, runContext) {
       renderWinnerBadge(result.team);
       const owner = result.owner !== result.team ? `Pick owned by ${result.owner}` : "Original team owns this pick";
       els.winnerOwner.textContent = owner;
+      effects("revealed");
       state.results.push(result);
       await globalThis.flockvilleHub?.revealBroadcast(state.results);
       renderResults(presentation.skip || presentation.motion?.matches ? null : result.pick);
@@ -2740,7 +2757,7 @@ async function animateLottery(results, runContext) {
         els.statusText.textContent = `${placement}: Pick #${result.pick}, ${result.team}. ${owner}.`;
       }
       persistState();
-      await presentationPause(presentation, 950);
+      await presentationPause(presentation, first ? 2350 : placement === "Lottery reveal" ? 1450 : 1050);
     }
     if (presentation.cancelled) return;
     saveLotteryToHistory(results, runContext);
@@ -2763,6 +2780,7 @@ async function animateLottery(results, runContext) {
     presentation.wake = null;
     presentation.motion?.removeEventListener("change", motionChanged);
     disableLotteryStage3d();
+    globalThis.flockvilleShow?.cue(els.lotteryStage, "idle");
     activePresentation = null;
     state.isRunning = false;
     if (presentation.cancelled) {
