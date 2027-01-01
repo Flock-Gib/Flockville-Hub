@@ -5,7 +5,8 @@
   const MAX_POOL_BALLS = 32;
   const RACK_SLOTS = 6;
   let threePromise;
-  let activeStage = null;
+  // The two canvases have independent lifetimes if a commissioner opens Watch live.
+  const stages = new WeakMap();
   const logoImageCache = new Map();
 
   function loadThree() {
@@ -111,7 +112,7 @@
     context.fill();
     if (logo) {
       try {
-        const box = center * 1.22;
+        const box = center * 1.26;
         const scale = Math.min(box / logo.naturalWidth, box / logo.naturalHeight);
         const width = logo.naturalWidth * scale;
         const height = logo.naturalHeight * scale;
@@ -198,7 +199,7 @@
 
   // A tiny procedural "photo studio" used only as an environment map so glossy
   // balls, chrome and glass get soft reflections without any image download.
-  function createStudioEnvironment(THREE, renderer, room = 0.62) {
+  function createStudioEnvironment(THREE, renderer, room = 0.19) {
     const envScene = new THREE.Scene();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const owned = [geometry];
@@ -222,10 +223,11 @@
       mesh.scale.set(...scale);
       envScene.add(mesh);
     };
-    front(9, [0, 8.5, 0], [6, 0.1, 4]);
-    front(5, [-8.5, 3.5, 3], [0.1, 4, 6]);
+    front(6, [0, 8.5, 0], [5, 0.1, 2]);
+    front(4, [-8.5, 3.5, 3], [0.1, 4, 2.2]);
     front(3.5, [8.5, 2.5, -1], [0.1, 3, 4]);
-    front(2.2, [0, 3, 9.5], [8, 3, 0.1]);
+    front(2.8, [0, 4, 9.5], [6, .65, 0.1]);
+    front(4.5, [6, 1, 9.5], [.9, 7, .1]);
     const floor = new THREE.MeshBasicMaterial({ color: 0xb8a8d8 });
     floor.color.multiplyScalar(room * 0.55);
     owned.push(floor);
@@ -283,29 +285,62 @@
       if (!container || !canvas || !root.WebGLRenderingContext) return null;
       const THREE = await loadThree();
       if (!THREE) return null;
-      // Only one live scene: a rerun tears down any stage left behind.
-      activeStage?.dispose();
+      stages.get(canvas)?.dispose();
+      const spectator = Boolean(options.spectator);
+      const compact = (container.parentElement?.clientWidth || root.innerWidth) < 620;
 
+      const lightMode = (root.navigator?.hardwareConcurrency || 8) <= 4;
       renderer = new THREE.WebGLRenderer({
         canvas,
         alpha: true,
-        antialias: true,
+        antialias: !lightMode,
         powerPreference: "low-power",
       });
-      renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
+      // Software WebGL on older machines cannot afford two full PBR passes.
+      // Keep the same geometry and camera, but use a light reflection map.
+      const gl = renderer.getContext?.();
+      const device = gl?.getExtension?.("WEBGL_debug_renderer_info");
+      const software = Boolean(device && /SwiftShader|llvmpipe|software rasterizer/i.test(gl.getParameter(device.UNMASKED_RENDERER_WEBGL)));
+      let quality = software ? (compact ? 1 : .78) : Math.min(root.devicePixelRatio || 1, lightMode ? 1 : compact ? 1.45 : 1.8);
+      renderer.setPixelRatio(quality);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.AgXToneMapping;
-      renderer.toneMappingExposure = 1.15;
-      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = .98;
+      renderer.shadowMap.enabled = !lightMode && !software;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
-      const environment = track(createStudioEnvironment(THREE, renderer));
-      scene.environment = environment.texture;
-      // Glass reflects only the studio softboxes, so it reads as crisp highlights
-      // instead of a grey haze over the balls.
-      const glassEnvironment = track(createStudioEnvironment(THREE, renderer, 0.04));
+      let reflection;
+      if (software) {
+        const faces = Array.from({ length: 6 }, (_, side) => {
+          const face = createCanvas(128, 128);
+          const ctx = face.getContext("2d");
+          const gradient = ctx.createLinearGradient(0, 0, 0, 128);
+          for (const [at, color] of [[0,"#281a44"],[.28,"#9d8eb7"],[.48,"#f6e5ca"],[.52,"#433960"],[1,"#160f27"]]) {
+            gradient.addColorStop(at, color);
+          }
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, 0, 128, 128);
+          ctx.fillStyle = "#fff7ea";
+          ctx.fillRect(side % 2 ? 12 : 86, 16, 9, 80);
+          ctx.fillRect(18, 15, 86, 5);
+          return face;
+        });
+        reflection = track(new THREE.CubeTexture(faces));
+        reflection.colorSpace = THREE.SRGBColorSpace;
+        reflection.needsUpdate = true;
+      } else scene.environment = track(createStudioEnvironment(THREE, renderer)).texture;
+      const finish = (params) => {
+        if (!software) return new THREE.MeshPhysicalMaterial(params);
+        const metal = params.metalness > .6;
+        return new THREE.MeshPhongMaterial({
+          color: params.color ?? 0xffffff, map: params.map || null,
+          emissive: params.emissive ?? 0, emissiveIntensity: params.emissiveIntensity ?? 1,
+          shininess: metal ? 75 : 46, specular: metal ? 0xffeed5 : 0x535268,
+          envMap: reflection, combine: THREE.MixOperation, reflectivity: metal ? .36 : .038,
+        });
+      };
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
       const hemisphere = new THREE.HemisphereLight(0xffffff, 0xd9cdf2, 0.6);
@@ -313,7 +348,8 @@
       const keyLight = new THREE.DirectionalLight(0xfff8f0, 2.4);
       keyLight.position.set(-3.5, 7, 5);
       keyLight.castShadow = true;
-      keyLight.shadow.mapSize.set(1024, 1024);
+      const shadowSize = compact ? 512 : 768;
+      keyLight.shadow.mapSize.set(shadowSize, shadowSize);
       keyLight.shadow.camera.left = -3.4;
       keyLight.shadow.camera.right = 3.4;
       keyLight.shadow.camera.top = 3.6;
@@ -324,17 +360,25 @@
       keyLight.shadow.bias = -0.0006;
       keyLight.shadow.normalBias = 0.025;
       scene.add(keyLight);
-      const rimLight = new THREE.DirectionalLight(0xdfe8ff, 1.1);
+      const rimLight = new THREE.DirectionalLight(0xd5baff, 1.6);
       rimLight.position.set(4, 3, -4);
       scene.add(rimLight);
+      const bounce = new THREE.PointLight(0xffbe51, 4.5, 8, 2);
+      bounce.position.set(2.4, .45, 3.7);
+      scene.add(bounce);
 
       const names = (Array.isArray(options.teams) ? options.teams : [])
         .map((name) => String(name ?? "").trim())
         .filter(Boolean);
-      const poolNames = names.length ? [...new Set(names)].slice(0, MAX_POOL_BALLS)
-        : Array.from({ length: 12 }, (_, index) => String(index + 1));
+      // Spectators have no roster. Use twelve neutral Flockville shells and
+      // only assign a mascot after the server has released that pick.
+      const poolNames = spectator ? Array.from({ length: 12 }, (_, i) => "FV " + (i % 3))
+        : [...new Set(names)].slice(0, MAX_POOL_BALLS);
       const simApi = root.lotteryBallSim;
-      if (!simApi) return null;
+      if (!simApi || !poolNames.length) {
+        releaseAll();
+        return null;
+      }
       const ballRadius = simApi.ballRadiusForCount(poolNames.length);
       const heroRadius = 0.6;
 
@@ -345,12 +389,18 @@
       const outletDirection = new THREE.Vector3(0.6, -0.66, 0.45).normalize();
       const heroPosition = new THREE.Vector3(1.35, -0.15, 2.0);
 
-      const chrome = track(new THREE.MeshStandardMaterial({ color: 0xe9ecf3, metalness: 1, roughness: 0.16 }));
-      const paint = track(new THREE.MeshPhysicalMaterial({
-        color: 0x6b3fd0, roughness: 0.32, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.12,
+      const chrome = track(finish({ color: 0xe9ecf3, metalness: 1, roughness: 0.16 }));
+      const brass = track(finish({ color: 0xffc361, metalness: .95, roughness: .22 }));
+      const lightStrip = track(finish({
+        color: 0xffc670, emissive: 0xffb032, emissiveIntensity: .65, roughness: .24, metalness: .6,
       }));
-      const pearl = track(new THREE.MeshPhysicalMaterial({
-        color: 0xf8f6fd, roughness: 0.38, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.2,
+      const paint = track(finish({
+        color: 0x5832a5, roughness: .24, metalness: .32, clearcoat: .9, clearcoatRoughness: .12,
+        emissive: 0x51337c, emissiveIntensity: .45,
+      }));
+      const pearl = track(finish({
+        color: 0x8775a9, roughness: .26, metalness: .54, clearcoat: .52, clearcoatRoughness: .16,
+        emissive: 0x5c4681, emissiveIntensity: .46,
       }));
       // Additive "reflection only" glass: it can brighten but never darken or hide
       // the balls behind it, so transparent sorting cannot swallow them. Alpha is
@@ -361,20 +411,39 @@
         blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
         blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       };
-      const glass = track(new THREE.MeshPhysicalMaterial({
-        color: 0x000000, roughness: 0.04, metalness: 0, envMap: glassEnvironment.texture, envMapIntensity: 1.4,
-        side: THREE.DoubleSide, ...lightenBlending,
-      }));
-      glass.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <dithering_fragment>",
-          "#include <dithering_fragment>\n  gl_FragColor.rgb = clamp(gl_FragColor.rgb, 0.0, 1.0);\n  gl_FragColor.a = max(max(gl_FragColor.r, gl_FragColor.g), gl_FragColor.b);",
-        );
-      };
-      const rim = track(new THREE.ShaderMaterial({
-        uniforms: { tint: { value: new THREE.Color(0xc9b6ff) }, strength: { value: 0.55 } },
-        vertexShader: "varying vec3 vNormal; varying vec3 vView; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
-        fragmentShader: "uniform vec3 tint; uniform float strength; varying vec3 vNormal; varying vec3 vView; void main(){ float f = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 3.0); vec3 c = clamp(tint * f * strength, 0.0, 1.0); gl_FragColor = vec4(c, max(max(c.r, c.g), c.b)); }",
+      // A front glass surface reflects three softboxes in eye space. This
+      // avoids a second cube-map bake, double reflections and alpha sorting
+      // between the front and back of the globe. Leave the sightline clear.
+      const glass = track(new THREE.ShaderMaterial({
+        vertexShader: `
+          varying vec3 nEye;
+          varying vec3 vEye;
+          void main() {
+            vec4 point = modelViewMatrix * vec4(position, 1.);
+            nEye = normalMatrix * normal;
+            vEye = -point.xyz;
+            gl_Position = projectionMatrix * point;
+          }`,
+        fragmentShader: `
+          varying vec3 nEye;
+          varying vec3 vEye;
+          float boxLight(vec2 uv, vec2 center, vec2 size) {
+            vec2 d = abs(uv - center) - size;
+            return 1. - smoothstep(-.025, .055, max(d.x, d.y));
+          }
+          void main() {
+            vec3 N = normalize(nEye), V = normalize(vEye);
+            vec3 R = reflect(-V, N);
+            float edge = pow(1. - clamp(dot(N,V), 0., 1.), 2.7);
+            vec2 uv = R.xy / max(.56, R.z + .8);
+            float side = boxLight(uv, vec2(-.82,.32), vec2(.06,.41));
+            float top = boxLight(uv, vec2(-.12,.69), vec2(.39,.046));
+            float strip = boxLight(uv, vec2(.87,.32), vec2(.038,.28));
+            vec3 glow = vec3(.58,.47,1.) * (.76 * edge + .01);
+            glow += vec3(.89,.87,1.) * (.40 * side + .24 * top);
+            glow += vec3(1.,.80,.44) * .39 * strip;
+            gl_FragColor = vec4(glow, max(max(glow.r,glow.g),glow.b));
+          }`,
         ...lightenBlending,
       }));
 
@@ -392,15 +461,16 @@
         mesh.position.copy(chamberCenter);
         mesh.renderOrder = 2;
       });
-      addMesh(new THREE.SphereGeometry(chamberRadius + 0.005, 64, 48), rim, (mesh) => {
-        mesh.position.copy(chamberCenter);
-        mesh.renderOrder = 3;
-      });
       // Support hoop sits in the silhouette plane (behind/around the globe edge).
       addMesh(new THREE.TorusGeometry(chamberRadius + 0.07, 0.045, 12, 96), chrome, (mesh) => {
         mesh.position.copy(chamberCenter);
         mesh.rotation.y = -0.27;
         mesh.castShadow = true;
+      });
+      // A second brass rail behind the glass catches the studio reflections.
+      addMesh(new THREE.TorusGeometry(1.745, .022, 8, 96), brass, (mesh) => {
+        mesh.position.copy(chamberCenter);
+        mesh.rotation.y = -.27;
       });
       const topY = chamberCenter.y + chamberRadius;
       addMesh(new THREE.CylinderGeometry(0.2, 0.26, 0.2, 32), chrome, (mesh) => mesh.position.set(0, topY + 0.06, 0));
@@ -411,7 +481,7 @@
       });
       const pedestalProfile = [
         [0, -1.2], [0.64, -1.2], [0.68, -1.25], [0.72, -1.42], [0.82, -1.64],
-        [1.0, -1.86], [1.22, -2.0], [1.3, -2.04], [1.3, plinthTop], [0, plinthTop],
+        [1.0, -1.86], [1.22, -2.0], [1.3, -2.04], [1.3, plinthTop + .012], [0, plinthTop + .012],
       ].map(([x, y]) => new THREE.Vector2(x, y));
       addMesh(new THREE.LatheGeometry(pedestalProfile, 72), paint, (mesh) => {
         mesh.castShadow = true;
@@ -427,6 +497,26 @@
         mesh.castShadow = true;
       });
 
+      for (const [y, radius, width, material] of [
+        [topY + .13, .21, .023, brass], [-1.06, .604, .024, brass],
+        [-1.24, .665, .026, lightStrip], [-1.36, .70, .016, brass],
+        [-1.97, 1.17, .024, brass], [-2.12, 2.105, .025, lightStrip],
+        [-2.22, 2.145, .036, brass],
+      ]) {
+        addMesh(new THREE.TorusGeometry(radius, width, 8, 80), material, (mesh) => {
+          mesh.rotation.x = Math.PI / 2;
+          mesh.position.y = y;
+        });
+      }
+      // Recessed air ports around the foot of the chamber.
+      const ports = new THREE.InstancedMesh(track(new THREE.CylinderGeometry(.052, .042, .09, 10)), brass, 16);
+      track(ports);
+      for (let i = 0; i < ports.count; i++) {
+        const theta = Math.PI * i / 8;
+        ports.setMatrixAt(i, new THREE.Matrix4().makeTranslation(.50 * Math.sin(theta), -1.02, .50 * Math.cos(theta)));
+      }
+      machine.add(ports);
+
       // League lettering band on the pedestal front (drawn text, no extra asset).
       const bandCanvas = createCanvas(576, 128);
       const bandContext = bandCanvas.getContext("2d");
@@ -437,7 +527,7 @@
       bandContext.font = '800 52px "Arial Black", "Helvetica Neue", Arial, sans-serif';
       bandContext.textAlign = "center";
       bandContext.textBaseline = "middle";
-      bandContext.fillText("DRAFT LOTTERY", 288, 66, 556);
+      bandContext.fillText("FLOCKVILLE", 288, 66, 556);
       const bandTexture = track(new THREE.CanvasTexture(bandCanvas));
       bandTexture.colorSpace = THREE.SRGBColorSpace;
       bandTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -467,21 +557,37 @@
       addMesh(new THREE.TubeGeometry(tubeCurve, 64, tubeRadius, 24, false), glass, (mesh) => {
         mesh.renderOrder = 2;
       });
-      addMesh(new THREE.TubeGeometry(tubeCurve, 64, tubeRadius + 0.004, 24, false), rim, (mesh) => {
-        mesh.renderOrder = 3;
-      });
       const collar = (point, tangent) => addMesh(new THREE.TorusGeometry(tubeRadius + 0.02, 0.03, 10, 40), chrome, (mesh) => {
         mesh.position.copy(point);
         mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent.clone().normalize());
       });
       collar(tubeCurve.getPoint(0.06), tubeCurve.getTangent(0.06));
       collar(tubeEnd, tubeCurve.getTangent(1));
+      for (const u of [.13, .86]) {
+        addMesh(new THREE.TorusGeometry(tubeRadius + .018, .022, 8, 36), brass, (mesh) => {
+          mesh.position.copy(tubeCurve.getPointAt(u));
+          mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tubeCurve.getTangentAt(u));
+        });
+      }
       const cupProfile = [[0, 0], [0.55, 0], [0.95, 0.18], [1.18, 0.5], [1.22, 0.56], [1.12, 0.56], [0.9, 0.24], [0, 0.08]]
         .map(([x, y]) => new THREE.Vector2(x * ballRadius, y * ballRadius));
       addMesh(new THREE.LatheGeometry(cupProfile, 40), chrome, (mesh) => {
         mesh.position.set(cupPosition.x, plinthTop, cupPosition.z);
         mesh.castShadow = true;
       });
+
+      // The winning ball comes to rest on a brass lift with a lit bezel.
+      const liftCup = new THREE.Group();
+      scene.add(liftCup);
+      liftCup.visible = false;
+      const liftShape = [[0,-.23],[.33,-.23],[.37,-.19],[.41,-.12],[.49,-.065],[.49,-.015],[.45,0],[.38,-.05],[0,-.1]];
+      liftCup.add(new THREE.Mesh(track(new THREE.LatheGeometry(liftShape.map(([x,y]) => new THREE.Vector2(x,y)), 48)), brass));
+      for (const [radius, y, material] of [[.486, -.055, lightStrip],[.36, -.2, chrome]]) {
+        const lip = new THREE.Mesh(track(new THREE.TorusGeometry(radius, .018, 8, 48)), material);
+        lip.rotation.x = Math.PI / 2;
+        lip.position.y = y;
+        liftCup.add(lip);
+      }
 
       // Soft floor shadow: a shadow catcher plus a baked contact shadow.
       addMesh(new THREE.PlaneGeometry(14, 14), track(new THREE.ShadowMaterial({ opacity: 0.16 })), (mesh) => {
@@ -505,11 +611,11 @@
       });
 
       // Team balls: opaque, color-managed team-color textures with a white patch.
-      const ballGeometry = track(new THREE.SphereGeometry(ballRadius, 48, 32));
-      const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      const ballGeometry = track(new THREE.SphereGeometry(ballRadius, lightMode ? 32 : 48, lightMode ? 22 : 32));
+      const anisotropy = Math.min(lightMode ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
       const decalCanvas = createCanvas(192, 192);
       const heroDecalCanvas = createCanvas(384, 384);
-      let logos = {};
+      let logos = root.lotteryTeamBranding?.getLoadedLogos?.() || {};
       const makeTexture = (canvasElement) => {
         const texture = track(new THREE.CanvasTexture(canvasElement));
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -536,8 +642,10 @@
           entry = { canvas: ballCanvas, texture: makeTexture(ballCanvas), branding };
           textureByKey.set(branding.key, entry);
         }
-        const material = track(new THREE.MeshPhysicalMaterial({
-          map: entry.texture, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06,
+        const material = track(finish({
+          map: entry.texture, roughness: .32, metalness: 0, clearcoat: .58, clearcoatRoughness: .105,
+          // Low lavender fill preserves the curvature of dark jerseys in shadow.
+          emissive: 0x473b72, emissiveIntensity: .3,
         }));
         const mesh = new THREE.Mesh(ballGeometry, material);
         mesh.castShadow = true;
@@ -553,7 +661,17 @@
         pool.push(item);
         return item;
       };
-      poolNames.forEach((name, index) => createBallItem(name, brandingFor(name, logos, index), index));
+      poolNames.forEach((name, index) => {
+        const identity = brandingFor(name, logos, index);
+        if (spectator) {
+          identity.primary = ["#54259B", "#C68B26", "#281B52"][index % 3];
+          identity.secondary = "#F0C36F";
+          identity.ink = "#39205B";
+          identity.abbr = "FV";
+          identity.logoUrl = null;
+        }
+        createBallItem(name, identity, index);
+      });
 
       const sim = simApi.createBallSimulation({
         count: pool.length,
@@ -570,7 +688,7 @@
       const medallionTexture = makeTexture(medallionCanvas);
       const medallionGeometry = track(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 72));
       medallionGeometry.rotateX(Math.PI / 2).rotateZ(Math.PI / 2);
-      const medallionFace = track(new THREE.MeshPhysicalMaterial({
+      const medallionFace = track(finish({
         map: medallionTexture, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08,
       }));
       const medallion = new THREE.Mesh(medallionGeometry, [chrome, medallionFace, chrome]);
@@ -579,9 +697,31 @@
       medallion.position.copy(heroPosition);
       scene.add(medallion);
 
+      let displayed = null;
+      function updateArtwork(branding, image) {
+        if (!displayed || displayed.branding.key !== branding.key) return;
+        if (displayed.kind === "draw") {
+          paintBall(heroCanvas, heroDecalCanvas, branding, image);
+          heroTexture.needsUpdate = true;
+        } else {
+          drawDecal(medallionCanvas, branding, image);
+          medallionTexture.needsUpdate = true;
+        }
+      }
+      function prepareTeam(name) {
+        const identity = brandingFor(name, logos);
+        if (!identity.logoUrl || logoImages.has(identity.key)) return;
+        loadLogoImage(identity.logoUrl).then((image) => {
+          if (disposed || !image) return;
+          logoImages.set(identity.key, image);
+          updateArtwork(identity, image);
+        }).catch(() => {});
+      }
       const applyLogos = (manifest) => {
         if (disposed || !manifest) return;
         logos = manifest;
+        if (displayed) prepareTeam(displayed.branding.name);
+        if (spectator) return;
         for (const entry of textureByKey.values()) {
           entry.branding = brandingFor(entry.branding.name, logos);
           if (!entry.branding.logoUrl) continue;
@@ -590,7 +730,8 @@
             logoImages.set(entry.branding.key, image);
             paintBall(entry.canvas, decalCanvas, entry.branding, image);
             entry.texture.needsUpdate = true;
-          }, () => {});
+            updateArtwork(entry.branding, image);
+          }).catch(() => {});
         }
       };
       Promise.resolve(options.logos ?? root.lotteryTeamBranding?.loadLogoManifest?.())
@@ -612,6 +753,7 @@
       const cameraRight = new THREE.Vector3();
       const cameraUp = new THREE.Vector3();
       // Frames the whole machine plus the hero position for any aspect ratio.
+      let wideDistance = 12;
       const fitCamera = () => {
         viewTarget.set(0.2, -0.2, 0.4);
         for (let pass = 0; pass < 3; pass += 1) {
@@ -638,6 +780,7 @@
           viewTarget.addScaledVector(cameraUp, ((bounds[2] + bounds[3]) / 2) * halfHeight);
         }
         const finalDistance = camera.position.distanceTo(viewTarget);
+        wideDistance = finalDistance;
         camera.position.copy(viewTarget).addScaledVector(viewDirection, finalDistance);
         camera.lookAt(viewTarget);
         camera.updateMatrixWorld();
@@ -671,7 +814,7 @@
       const tempQuaternion = new THREE.Quaternion();
       const restQuaternion = new THREE.Quaternion();
       const up = new THREE.Vector3(0, 1, 0);
-      let stageTime = 0;
+      let stageTime = (root.performance?.now?.() ?? Date.now()) / 1000;
       let lastTime = root.performance?.now?.() ?? Date.now();
 
       const toWorld = (ball, target) => target.set(ball.x, ball.y, ball.z).add(chamberCenter);
@@ -684,12 +827,78 @@
         const angle = -0.42 - slot * 0.36;
         return new THREE.Vector3(Math.sin(angle) * 1.62, plinthTop + ballRadius + 0.005, Math.cos(angle) * 1.62);
       };
-      const durations = () => (speed === "fast"
-        ? { extract: 0.26, rack: 0.2, medallion: 0.15 }
-        : { extract: 1.05, rack: 0.6, medallion: 0.35 });
+      const durations = () => speed === "fast"
+        ? { rack: .19, medallion: .15 }
+        : { rack: .67, medallion: .42 };
+
+      // Camera tracks only the decorative mesh. A normalized GSAP timeline
+      // shapes the dolly and light cue without owning a timer or the draw.
+      const shot = { push: 0, pan: 0, bloom: 0 };
+      let timeline;
+      function startShot() {
+        timeline?.kill();
+        timeline = null;
+        Object.assign(shot, { push: 0, pan: 0, bloom: 0 });
+        if (reducedMotion || !root.gsap?.timeline) return;
+        timeline = root.gsap.timeline({ paused: true })
+          .to(shot, { push: .82, pan: .34, duration: .43, ease: "power2.inOut" }, 0)
+          .to(shot, { push: 1, pan: .48, duration: .35, ease: "sine.inOut" }, .43)
+          .to(shot, { pan: .27, bloom: 1, duration: .28, ease: "sine.inOut" }, .72);
+      }
+      const eye = new THREE.Vector3();
+      const aim = new THREE.Vector3();
+      const subject = new THREE.Vector3();
+      let pullBack = -1;
+      let focus = 0;
+      const moveCamera = () => {
+        const t = extraction?.progress ?? (hero ? 1 : 0);
+        if (reducedMotion) {
+          focus = 0;
+        } else if (extraction || hero) {
+          if (timeline) timeline.progress(t);
+          else {
+            shot.push = smoothstep(0, .58, t);
+            shot.pan = .46 * smoothstep(0, .65, t) - .19 * smoothstep(.74, 1, t);
+            shot.bloom = smoothstep(.72, 1, t);
+          }
+          focus = shot.push;
+          subject.copy(extraction ? extraction.item.mesh.position : heroPosition);
+        } else if (medallionState && !medallionState.hiding) {
+          subject.copy(heroPosition);
+          shot.pan = .27;
+          shot.bloom = .55;
+          focus = smoothstep(0, durations().medallion, stageTime - medallionState.start);
+        } else {
+          focus = pullBack < 0 ? 0 : 1 - smoothstep(0, durations().rack, stageTime - pullBack);
+        }
+        const intensity = focus * shot.bloom;
+        const mix = phase === "mixing" && !reducedMotion;
+        const pulse = mix ? .5 + .5 * Math.sin(stageTime * 3.8) : 0;
+        lightStrip.emissiveIntensity = .68 + .75 * pulse + intensity;
+        rimLight.intensity = 1.6 + pulse * .75 + intensity * 1.2;
+        keyLight.intensity = 2.25 - .55 * focus + .25 * intensity;
+        bounce.intensity = 3.5 + 1.7 * intensity;
+        const arc = mix ? .042 * Math.sin(stageTime * 1.25) * (1 - focus) : 0;
+        aim.copy(viewTarget).lerp(subject, focus);
+        eye.copy(viewDirection).applyAxisAngle(up, arc + shot.pan * focus);
+        const distance = (3.45 + .65 * (1 - shot.bloom)) / Math.min(1, camera.aspect);
+        camera.position.copy(aim).addScaledVector(eye, wideDistance + (distance - wideDistance) * focus);
+        camera.lookAt(aim);
+        camera.updateMatrixWorld();
+        if (hero) hero.mesh.quaternion.copy(faceCameraQuaternion(heroPosition));
+        const lift = extraction?.lift ?? (hero ? 1 : 0);
+        liftCup.visible = lift > .04;
+        if (liftCup.visible) {
+          liftCup.position.copy(subject);
+          liftCup.position.y -= .44 + (1 - lift) * .24;
+          liftCup.scale.setScalar(lift);
+        }
+      };
+
 
       const releaseHero = () => {
         if (hero) {
+          pullBack = stageTime;
           const slot = rackCount % RACK_SLOTS;
           rackCount += 1;
           pool.filter((item) => item.status === "racked" && item.rackSlot === slot).forEach((item) => {
@@ -698,18 +907,30 @@
           });
           hero.material.map = hero.texture;
           hero.material.needsUpdate = true;
-          hero.status = "racking";
-          hero.rackSlot = slot;
-          transfers.push({
-            item: hero,
-            from: hero.mesh.position.clone(),
-            fromScale: hero.mesh.scale.x,
-            to: rackPosition(slot),
-            start: stageTime,
-          });
+          if (spectator) {
+            // Refill this shell behind the chamber as the camera pulls out.
+            // No growing per-pick texture or simulation buffers on Watch live.
+            hero.status = "pool";
+            hero.mesh.scale.setScalar(1);
+            sim.setKinematic(hero.index, false, new THREE.Vector3(0, .92, -.44));
+            sim.setActive(hero.index, true);
+          } else {
+            hero.status = "racking";
+            hero.rackSlot = slot;
+            transfers.push({
+              item: hero,
+              from: hero.mesh.position.clone(),
+              fromScale: hero.mesh.scale.x,
+              to: rackPosition(slot),
+              start: stageTime,
+            });
+          }
           hero = null;
         }
-        if (medallionState) medallionState = { ...medallionState, hiding: true, start: stageTime };
+        if (medallionState) {
+          pullBack = stageTime;
+          medallionState = { ...medallionState, hiding: true, start: stageTime };
+        }
       };
 
       const beginExtraction = () => {
@@ -727,8 +948,12 @@
         path.add(new THREE.LineCurve3(tubeEnd.clone(), cupPosition.clone()));
         const lift = cupPosition.clone().lerp(heroPosition, 0.5).add(new THREE.Vector3(0, 0.9, 0));
         path.add(new THREE.QuadraticBezierCurve3(cupPosition.clone(), lift, heroPosition.clone()));
-        const cupLength = path.getCurveLengths().at(-2) / path.getLength();
-        extraction = { item, path, start: stageTime, cupLength, last: startWorld.clone() };
+        const lengths = path.getCurveLengths();
+        const cupLength = lengths.at(-2) / path.getLength();
+        const tubeStart = lengths.at(-4) / path.getLength();
+        startShot();
+        extraction = { item, path, start: stageTime, tubeStart, cupLength, last: startWorld.clone(),
+          progress: 0, lift: 0, seconds: pending.seconds / (speed === "fast" ? 4 : 1) };
         pending = null;
       };
 
@@ -756,9 +981,15 @@
 
       const updateExtraction = () => {
         if (!extraction) return;
-        const raw = reducedMotion ? 1 : (stageTime - extraction.start) / durations().extract;
-        const t = Math.min(1, raw);
-        const along = easeInOut(t);
+        const t = reducedMotion ? 1 : Math.min(1, (stageTime - extraction.start) / extraction.seconds);
+        extraction.progress = t;
+        // Approach the valve, accelerate down the glass tube, pause in the
+        // receiving cup, then ease up to the presentation position.
+        const { tubeStart, cupLength } = extraction;
+        const drop = Math.max(0, Math.min(1, (t - .27) / .37));
+        const lift = extraction.lift = smoothstep(.69, 1, t);
+        const along = t < .27 ? tubeStart * smoothstep(0, .27, t)
+          : tubeStart + (cupLength - tubeStart) * (.48 * drop + .52 * drop * drop) + (1 - cupLength) * lift;
         const point = extraction.path.getPointAt(Math.min(1, along));
         const { item } = extraction;
         if (item) {
@@ -776,7 +1007,10 @@
           sim.setKinematic(item.index, true, tempVector.copy(point).sub(chamberCenter));
           const grow = smoothstep(extraction.cupLength, 1, along);
           item.mesh.scale.setScalar(1 + (heroRadius / ballRadius - 1) * grow);
-          if (grow > 0) item.mesh.quaternion.slerp(faceCameraQuaternion(heroPosition), Math.min(1, grow * 0.35 + (t >= 1 ? 1 : 0)));
+          if (grow > 0) {
+            item.mesh.quaternion.copy(faceCameraQuaternion(point));
+            item.mesh.rotateY((1 - grow) * Math.PI * .86);
+          }
         }
         if (t >= 1) finishExtraction();
       };
@@ -825,14 +1059,34 @@
         } catch {}
       };
 
+      let slowFrames = 0;
+      let settledFrames = 0;
       function renderFrame() {
         frame = 0;
         if (disposed) return;
         try {
           const now = root.performance?.now?.() ?? Date.now();
+          // A static winner and reduced motion need only occasional paints
+          // for late decal loads. Keep the presentation clock independent.
+          const resting = reducedMotion || (phase === "revealed" && !extraction && !transfers.length);
+          settledFrames = resting ? settledFrames + 1 : 0;
+          const minInterval = settledFrames > 8 ? 160 : software ? 48 : lightMode ? 30 : 0;
+          if (now - lastTime < minInterval || !container.clientWidth) {
+            frame = root.requestAnimationFrame(renderFrame);
+            return;
+          }
           const delta = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
           lastTime = now;
-          stageTime += delta;
+          if (delta > .06 && !resting) slowFrames++;
+          else slowFrames = Math.max(0, slowFrames - 1);
+          if (slowFrames >= 5 && quality > .68) {
+            quality = Math.max(.68, quality * .74);
+            renderer.setPixelRatio(quality);
+            slowFrames = 0;
+          }
+          // Use wall time for the shot but bounded steps for collisions, so
+          // a slow GPU cannot make the camera lag behind the winner card.
+          stageTime = now / 1000;
           if (!reducedMotion) {
             const mode = phase === "mixing" ? "mix" : phase === "settling" || phase === "extracting" ? "settle" : "rest";
             sim.step(delta, mode);
@@ -860,6 +1114,7 @@
           updateExtraction();
           updateTransfers();
           updateMedallion();
+          moveCamera();
           renderer.render(scene, camera);
           frame = root.requestAnimationFrame(renderFrame);
         } catch (error) {
@@ -878,8 +1133,10 @@
       frame = root.requestAnimationFrame(renderFrame);
 
       const stage = {
+        prepareTeam,
         setPhase(nextPhase) {
           if (disposed) return;
+          settledFrames = 0;
           if (nextPhase === "mixing") {
             finishExtraction();
             releaseHero();
@@ -888,6 +1145,7 @@
           if (nextPhase === "extracting") beginExtraction();
           if (nextPhase === "revealed") {
             if (pending?.kind === "draw") beginExtraction();
+            finishExtraction();
             showMedallion();
           }
         },
@@ -896,9 +1154,14 @@
           const name = String(result?.team ?? "").trim();
           const branding = brandingFor(name || String(result?.pick ?? ""), logos);
           const kind = info.kind === "placement" ? "placement" : "draw";
+          displayed = { branding, kind };
+          prepareTeam(branding.name);
           const logo = logoImages.get(branding.key) || null;
           if (kind === "draw") {
-            const item = pool.find((candidate) => candidate.status === "pool" && candidate.branding.key === branding.key) || null;
+            const item = spectator
+              ? pool.filter((ball) => ball.status === "pool").sort((a, b) =>
+                a.mesh.position.distanceToSquared(outletEntry) - b.mesh.position.distanceToSquared(outletEntry))[0]
+              : pool.find((candidate) => candidate.status === "pool" && candidate.branding.key === branding.key);
             drawDecal(heroDecalCanvas, branding, logo);
             try {
               paintBallCanvas(heroCanvas, branding, heroDecalCanvas);
@@ -907,7 +1170,7 @@
               paintBallCanvas(heroCanvas, branding, heroDecalCanvas);
             }
             heroTexture.needsUpdate = true;
-            pending = { kind, item, branding };
+            pending = { kind, item, branding, seconds: info.seconds || 2.55 };
           } else {
             drawDecal(medallionCanvas, branding, logo);
             try {
@@ -928,7 +1191,8 @@
         dispose() {
           if (disposed) return;
           disposed = true;
-          if (activeStage === stage) activeStage = null;
+          timeline?.kill();
+          if (stages.get(canvas) === stage) stages.delete(canvas);
           releaseAll();
           container.hidden = true;
         },
@@ -939,7 +1203,8 @@
           get phase() { return phase; },
           get ballCount() { return pool.length; },
           get ballRadius() { return ballRadius; },
-          get heroTeam() { return hero?.branding.name ?? null; },
+          get heroTeam() { return hero ? displayed?.branding.name : null; },
+          get cameraFocus() { return focus; },
           get extracting() { return Boolean(extraction); },
           get medallionVisible() { return medallion.visible; },
           get rendering() { return frame !== 0; },
@@ -959,7 +1224,7 @@
           },
         },
       });
-      activeStage = stage;
+      stages.set(canvas, stage);
       return stage;
     } catch (error) {
       createLotteryStage3d.lastError = String(error?.message || error);

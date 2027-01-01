@@ -188,11 +188,14 @@ Older full-state backups remain compatible. **Import History** can expose their 
 
 Choose **Normal** or **Fast** reveal speed before or during a draw. **Skip Animation / Reveal All** is available while running and immediately finishes the same computed order. Neither control changes weighting, seeded randomness, protections, pick ownership, or trades. History is saved once when the complete order is revealed; a second start is blocked during the reveal.
 
-When WebGL is available, the stage lazily loads a pinned, integrity-checked Three.js renderer for a glossy ball chamber, metallic frame, and animated reveal chute. If WebGL or the renderer is unavailable, the existing 2D animation remains in use. The 3D pool is capped at 12 balls and pixel density is limited for mobile performance; Reduce motion stops the mixing movement. The 3D scene only displays results that the lottery has already computed and never affects odds or draw randomness.
+Normal lottery reveals run for six seconds. Pick #1 gets a 7.5-second opening with a longer hold, gold confetti and wings. CPU locks, protected placements and standings placements use the short medallion reveal on the commissioner stage. The pick card identifies the original team and current owner separately.
 
-The chamber's anonymous balls are decorative, not a live probability display. Each reveal shows the pick, original team, and current owner. Remaining picks are labeled **Standings placement**, and bottom-four adjustments are labeled **Protected placement**. Earlier result cards do not replay their reveal animations.
+**Watch live** has a local **Preview draw** between broadcasts. Three sample picks demonstrate a traded pick and two original owners. End the preview at any time. Sample picks never enter the public board, local history, Discord or the database. An incoming live draw takes priority. Commissioners can also turn on **Broadcast this draw live** before running an actual draw. The public board uses only the published pick number, team, owner and CPU-lock label. The animation follows publication by a few seconds. A viewer arriving late, reconnecting, or receiving several picks at once catches up directly to the latest published order.
 
-The stage respects your device's **Reduce motion** preference: no mixing or extraction motion, with prompt reveals. It uses no audio, flashing, automatic focus changes, or forced scrolling. Status announcements describe revealed picks rather than decorative movement. Reloading or leaving during a reveal discards partial live results and keeps previously saved years unchanged. Export History for a durable backup.
+The commissioner chamber uses up to 32 team shells. Spectators see 12 neutral Flockville shells until a pick is public. Both are decorative. To change the artwork for a team, edit `assets/team-logos/manifest.json` and supply an image you can use. Each of the 32 original cartoon mascots has a separate 192px PNG. A missing image or unknown team falls back to its initials.
+
+The stage lazily loads Three.js and GSAP with pinned versions and integrity checks. GSAP controls the camera and graphics when available. Built-in easing and a 2D presentation cover blocked scripts and missing WebGL. **Sound off** is the default. Click it to enable locally synthesized machine and crowd effects. **Reduce motion** keeps reveals still. None of these settings affects the calculated order. Reloading during a reveal discards partial local results and keeps saved years unchanged.
+
 
 ## Required Trades
 

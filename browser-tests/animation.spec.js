@@ -1,6 +1,9 @@
 const { test, expect } = require("@playwright/test");
 
 test.beforeEach(async ({ page }) => {
+  // Exercise the offline presentation and timing without an external CDN.
+  // Real, pinned Three.js rendering is covered separately in stage-3d.spec.js.
+  await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
   await page.route("**/supabase-config.js", (route) => route.fulfill({ contentType: "application/javascript", body: "window.FLOCKVILLE_SUPABASE_CONFIG = {};" }));
   page.on("dialog", (dialog) => dialog.accept());
   await page.addInitScript(() => {

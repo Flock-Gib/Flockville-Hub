@@ -185,7 +185,17 @@ for (const mode of ["normal", "fast", "skip", "reduced"]) {
     assert.equal(a.node("skipAnimationBtn").disabled, true);
     assert.equal(a.evaluate("activePresentation"), null);
     assert.equal(a.node("winnerPick").textContent, "Standings placement · Pick #8");
-    assert.ok(a.delays.every((ms) => ms <= (mode === "fast" ? 275 : mode === "reduced" ? 80 : 1100)));
+    if (mode === "normal" || mode === "fast") {
+      const factor = mode === "fast" ? 4 : 1;
+      assert.deepEqual(a.delays.slice(0, 4), [1950, 450, 2750, 2350].map((ms) => ms / factor));
+      assert.deepEqual(a.delays.slice(4, 8), [1550, 450, 2550, 1450].map((ms) => ms / factor));
+      assert.ok(a.delays.every((ms) => ms <= 2750 / factor));
+    } else if (mode === "skip") {
+      // The initial mixing timer is woken immediately. Nothing else is scheduled.
+      assert.deepEqual(a.delays, [1950]);
+    } else {
+      assert.ok(a.delays.every((ms) => ms <= 80));
+    }
     const restored = app(a.storage);
     restored.evaluate("restoreStateFromStorage(); restoreHistoryFromStorage()");
     assert.equal(restored.state.results.length, 8);

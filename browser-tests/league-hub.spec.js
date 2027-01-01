@@ -9,40 +9,45 @@ function backend({ records = {}, admin = true, missing = false } = {}) {
     records, dashboard: { season_year: 2027, announcements: "Welcome to Flockville\nDraft night soon", event_title: "League draft", event_at: null },
     room: null, broadcasts: [], corrections: [], audit: [], failBroadcast: false,
   };
-  data.install = async (page) => page.route(HOST, async (route) => {
-    const request = route.request();
-    const url = request.url();
-    const input = request.method() === "POST" ? request.postDataJSON() : null;
-    let json;
-    if (url.includes("/auth/")) json = { id: "admin", email: "admin@example.com" };
-    else if (url.includes("/is_flockville_admin")) json = admin;
-    else if (url.includes("/correct_flockville_history")) {
-      data.corrections.push(input);
-      const before = data.records[input.p_year];
-      data.audit.unshift({ id: 1, season_year: input.p_year, action: input.p_record ? "UPDATE" : "DELETE",
-        reason: input.p_reason, before_record: before, after_record: input.p_record, created_at: new Date().toISOString() });
-      if (input.p_record) data.records[input.p_year] = input.p_record;
-      else delete data.records[input.p_year];
-      json = input.p_record || before;
-    } else if (url.includes("/publish_flockville_live")) {
-      data.broadcasts.push(input);
-      data.room = { run_id: input.p_run_id, season_year: input.p_year, total: input.p_total,
-        status: input.p_status, picks: input.p_picks, revision: (data.room?.revision || 0) + 1, updated_at: new Date().toISOString() };
-      json = data.room;
-    } else if (url.includes("/flockville_live?")) {
-      if (data.failBroadcast) return route.fulfill({ status: 503, json: { message: "Connection unavailable" } });
-      json = data.room ? [data.room] : [];
-    } else if (url.includes("/flockville_dashboard")) {
-      if (missing) return route.fulfill({ status: 404, json: { message: "Table not installed" } });
-      if (input) data.dashboard = input;
-      json = [data.dashboard];
-    } else if (url.includes("/draft_lottery_audit")) json = data.audit;
-    else if (input) {
-      input.forEach(({ season_year, record }) => { data.records[season_year] = record; });
-      json = input;
-    } else json = Object.entries(data.records).map(([year, record]) => ({ season_year: Number(year), record }));
-    return route.fulfill({ status: 200, json });
-  });
+  data.install = async (page) => {
+    // Keep the mock publisher and spectator on the same offline clock.
+    // The preview and WebGL renderer are also exercised in stage-3d.spec.js.
+    await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
+    return page.route(HOST, async (route) => {
+      const request = route.request();
+      const url = request.url();
+      const input = request.method() === "POST" ? request.postDataJSON() : null;
+      let json;
+      if (url.includes("/auth/")) json = { id: "admin", email: "admin@example.com" };
+      else if (url.includes("/is_flockville_admin")) json = admin;
+      else if (url.includes("/correct_flockville_history")) {
+        data.corrections.push(input);
+        const before = data.records[input.p_year];
+        data.audit.unshift({ id: 1, season_year: input.p_year, action: input.p_record ? "UPDATE" : "DELETE",
+          reason: input.p_reason, before_record: before, after_record: input.p_record, created_at: new Date().toISOString() });
+        if (input.p_record) data.records[input.p_year] = input.p_record;
+        else delete data.records[input.p_year];
+        json = input.p_record || before;
+      } else if (url.includes("/publish_flockville_live")) {
+        data.broadcasts.push(input);
+        data.room = { run_id: input.p_run_id, season_year: input.p_year, total: input.p_total,
+          status: input.p_status, picks: input.p_picks, revision: (data.room?.revision || 0) + 1, updated_at: new Date().toISOString() };
+        json = data.room;
+      } else if (url.includes("/flockville_live?")) {
+        if (data.failBroadcast) return route.fulfill({ status: 503, json: { message: "Connection unavailable" } });
+        json = data.room ? [data.room] : [];
+      } else if (url.includes("/flockville_dashboard")) {
+        if (missing) return route.fulfill({ status: 404, json: { message: "Table not installed" } });
+        if (input) data.dashboard = input;
+        json = [data.dashboard];
+      } else if (url.includes("/draft_lottery_audit")) json = data.audit;
+      else if (input) {
+        input.forEach(({ season_year, record }) => { data.records[season_year] = record; });
+        json = input;
+      } else json = Object.entries(data.records).map(([year, record]) => ({ season_year: Number(year), record }));
+      return route.fulfill({ status: 200, json });
+    });
+  };
   return data;
 }
 
@@ -237,4 +242,67 @@ test("canceling a finalized import preserves history; approving records an expli
   await expect(page.locator("#cloudSyncState")).toContainText("Saved to Supabase and confirmed: 2026");
   expect(server.corrections[0].p_reason).toBe("Correct transcribed original team");
   expect(server.records[2026].finalOrder[0].team).toBe("Jets");
+});
+
+test("a rehearsal is local and immediately gives way to a real broadcast", async ({ page }) => {
+  const server = backend({ admin: false });
+  await server.install(page);
+  await page.goto("/?page=live");
+  await expect(page.locator("#liveStatus")).toContainText("No broadcast yet");
+  const original = await page.evaluate(() => localStorage.getItem("flockvilleDraftLotteryHistory"));
+  await expect(page.locator("#live .night-audio")).toHaveAttribute("aria-pressed", "false");
+  await page.locator("#live .night-audio").click();
+  await expect(page.locator("#live .night-audio")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#livePreview").click();
+  await expect(page.locator("#watchSignal")).toHaveText("Preview");
+  await expect(page.locator("#liveWinner")).toContainText("Cleveland Browns", { timeout: 9000 });
+  await expect(page.locator("#watchOwner")).toContainText("Indianapolis Colts");
+  await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /cle\.png$/);
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  server.room = { run_id: "public", status: "live", season_year: 2027, total: 8, picks: [],
+    revision: 1, updated_at: new Date().toISOString() };
+  await expect(page.locator("#watchSignal")).toHaveText("Live");
+  await expect(page.locator("#livePreview")).toBeHidden();
+  await expect(page.locator("#liveWinner")).not.toContainText("Cleveland");
+  expect(await page.evaluate(() => localStorage.getItem("flockvilleDraftLotteryHistory"))).toBe(original);
+  expect(server.broadcasts).toHaveLength(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("published picks reveal once, catch up on skip and reset for a new run", async ({ page }) => {
+  const server = backend({ admin: false });
+  await server.install(page);
+  await page.addInitScript(() => {
+    window.reveals = [];
+    window.addEventListener("DOMContentLoaded", () => {
+      window.createLotteryStage3d = async () => ({
+        setPhase() {}, reveal(p) { window.reveals.push(p.team); }, dispose() {},
+      });
+    });
+  });
+  await page.route("**/gsap.min.js", (route) => route.abort());
+  server.room = { run_id: "one", season_year: 2027, total: 3, status: "live", picks: [],
+    revision: 5, updated_at: new Date().toISOString() };
+  await page.goto("/?page=live");
+  await expect(page.locator("#watchSignal")).toHaveText("Live");
+  server.room = { ...server.room, revision: 6, picks: [{ team: "Ravens", owner: "Bills", pick: 1 }] };
+  await expect(page.locator("#watchStudio")).toHaveAttribute("data-cue", "extracting");
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  await expect(page.locator("#watchOwner")).toContainText("Bills");
+  await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /bal\.png$/);
+  await expect(page.locator("#livePicks li")).toHaveCount(1);
+  expect(await page.evaluate(() => window.reveals)).toEqual(["Ravens"]);
+  server.room = { ...server.room, revision: 8, picks: [...server.room.picks,
+    { team: "Bills", owner: "Bills", pick: 2, cpuLocked: true },
+    { team: "<b>Custom</b>", owner: "Giants", pick: 3 }], status: "complete" };
+  await expect(page.locator("#livePicks li")).toHaveCount(3);
+  await expect(page.locator("#livePicks b")).toHaveCount(0);
+  await expect(page.locator("#watchTeam")).toHaveText("<b>Custom</b>");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  server.room = { ...server.room, run_id: "two", revision: 1, picks: [], status: "live" };
+  await expect(page.locator("#livePicks li")).toHaveCount(0);
+  server.room = { ...server.room, revision: 2, picks: [{ team: "Giants", owner: "Giants", pick: 1 }] };
+  await expect(page.locator("#watchTeam")).toHaveText("Giants");
+  await expect(page.locator("#watchCanvas")).toBeHidden();
+  expect(await page.evaluate(() => window.reveals)).toEqual(["Ravens"]);
 });

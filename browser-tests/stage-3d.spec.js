@@ -23,6 +23,7 @@ test.beforeEach(async ({ page }, testInfo) => {
       return setItem.call(this, key, value);
     };
   });
+  await page.route("**/gsap.min.js", (route) => route.abort());
   await page.route(THREE_URL, (route) => route.fulfill({
     path: THREE_FILE,
     contentType: "application/javascript",
@@ -70,7 +71,11 @@ async function expectSavedOnce(page, expected) {
 
 // Decodes a canvas screenshot in the page and reports brightness statistics.
 async function canvasStats(page) {
-  const png = await page.locator(".lottery-3d canvas").screenshot();
+  // Isolate the transparent renderer from the dark stadium photo so the
+  // existing black-globe regression still measures just the machine.
+  const png = await page.locator(".lottery-3d canvas").screenshot({
+    style: ".lottery-3d { background: white !important; }",
+  });
   return page.evaluate(async (base64) => {
     const image = new Image();
     image.src = `data:image/png;base64,${base64}`;
@@ -223,4 +228,23 @@ test("missing user-provided logos fall back to monograms without stalling the re
   } else {
     await expect(badge.locator("img")).toHaveAttribute("src", "assets/team-logos/ok.png");
   }
+});
+
+test("Watch live preview uses a neutral globe, tracks the hero and tears down without publishing", async ({ page }) => {
+  await page.evaluate(() => {
+    const open = window.createLotteryStage3d;
+    window.createLotteryStage3d = async (...args) => (window.testScene = await open(...args));
+  });
+  await page.locator('a[href="?page=live"]').first().evaluate((link) => link.click());
+  await page.locator("#livePreview").click();
+  await page.waitForFunction(() => window.testScene?.debug.rendering);
+  expect(await page.evaluate(() => testScene.debug.ballCount)).toBe(12);
+  await page.waitForFunction(() => window.testScene.debug.heroTeam === "Cleveland Browns");
+  await page.waitForFunction(() => window.testScene.debug.cameraFocus > .95);
+  const [x, y] = await page.evaluate(() => testScene.debug.projectedHero());
+  expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThan(.09);
+  await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /cle\.png$/);
+  await page.locator("#livePreview").click();
+  await expect(page.locator("#watchCanvas")).toBeHidden();
+  expect(await page.evaluate(() => [testScene.debug.rendering, historyWrites])).toEqual([false, 0]);
 });

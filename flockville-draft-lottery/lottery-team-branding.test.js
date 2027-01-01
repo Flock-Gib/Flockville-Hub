@@ -86,9 +86,21 @@ test("logo manifest keeps only safe URLs and keys them by canonical identity", (
   assert.deepEqual(branding.normalizeLogoManifest({ logos: "nope" }), {});
 });
 
-test("shipped manifest bundles no logos", () => {
-  const manifest = require("./assets/team-logos/manifest.json");
-  assert.deepEqual(branding.normalizeLogoManifest(manifest), {});
+test("all 32 draft mascots have distinct PNGs and resolve through team aliases", () => {
+  const { readFileSync } = require("node:fs");
+  const { join } = require("node:path");
+  const logos = branding.normalizeLogoManifest(require("./assets/team-logos/manifest.json"));
+  assert.equal(new Set(Object.values(logos)).size, 32);
+  for (const team of branding.TEAM_IDENTITIES) {
+    const path = logos[team.id];
+    assert.equal(branding.getTeamBranding(team.nickname, logos).logoUrl, path);
+    assert.equal(branding.getTeamBranding(team.name, logos).logoUrl, path);
+    const png = readFileSync(join(__dirname, path));
+    assert.equal(png.toString("ascii", 1, 4), "PNG");
+    assert.equal(png.readUInt32BE(16), png.readUInt32BE(20));
+    assert.ok(png.readUInt32BE(16) >= 160);
+  }
+  assert.equal(branding.getTeamBranding("Custom Club", logos).logoUrl, null);
 });
 
 test("loadLogoManifest resolves to monograms on fetch failure, bad status and timeout", async () => {

@@ -167,8 +167,11 @@
   function renderBroadcast(room) {
     if (!room) {
       $("liveStatus").textContent = "No broadcast yet. The commissioner can enable Broadcast this draw live before starting a lottery.";
-      $("liveWinner").textContent = "Draft night is coming.";
-      $("livePicks").replaceChildren();
+      if (globalThis.flockvilleShow) globalThis.flockvilleShow.present(null, false);
+      else {
+        $("watchTeam").textContent = "Draft night is coming.";
+        $("livePicks").replaceChildren();
+      }
       return;
     }
     if (!Array.isArray(room.picks) || !["live", "complete", "interrupted"].includes(room.status) ||
@@ -184,8 +187,10 @@
     $("liveStatus").textContent = `${room.season_year} · ${room.picks.length} of ${room.total} picks revealed · ${
       stale ? "Broadcast paused or disconnected" : room.status === "complete" ? "Complete" : room.status === "interrupted" ? "Interrupted — not a completed lottery" : "Live"
     } · Last update ${formatTime(room.updated_at)}`;
+    if (globalThis.flockvilleShow) return globalThis.flockvilleShow.present(room, stale);
     const winner = room.picks.at(-1);
-    $("liveWinner").textContent = winner
+    $("watchOwner").textContent = "";
+    $("watchTeam").textContent = winner
       ? `#${winner.pick} · ${winner.team}${winner.cpuLocked ? " · CPU / locked" : ""}${winner.owner !== winner.team ? ` → ${winner.owner}` : ""}`
       : "Waiting for the first reveal…";
     $("livePicks").innerHTML = room.picks.map((pick) =>
@@ -201,11 +206,12 @@
     polling = true;
     try {
       const room = await client.loadBroadcast();
-      if (!lastBroadcast || !room || Number(room.revision) >= Number(lastBroadcast.revision)) {
+      if (!lastBroadcast || !room || room.run_id !== lastBroadcast.run_id || Number(room.revision) >= Number(lastBroadcast.revision)) {
         renderBroadcast(room);
         lastBroadcast = room;
       }
     } catch (error) {
+      if (lastBroadcast?.status === "live") globalThis.flockvilleShow?.present(lastBroadcast, true);
       $("liveStatus").textContent = `Broadcast connection failed: ${error.message} Retrying in two seconds; any displayed picks are the last received update.`;
     } finally {
       polling = false;
@@ -252,6 +258,10 @@
       else if ($("live").requestFullscreen) await $("live").requestFullscreen();
       else throw new Error("Fullscreen is unavailable in this browser. Use your browser's fullscreen or screen-sharing controls.");
     } catch (error) { $("liveStatus").textContent = error.message; }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    $("liveFullscreenBtn").textContent = document.fullscreenElement === $("live") ? "Exit fullscreen" : "Fullscreen broadcast";
   });
 
   function saveCorrections() {

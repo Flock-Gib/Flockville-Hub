@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="league.css?v=home1" />
   <link rel="stylesheet" href="selection.css?v=nav1" />
   <link rel="stylesheet" href="header.css?v=nav1" />
+  <link rel="stylesheet" href="lottery-show.css?v=1" />
   <script src="brand-logo.js" defer></script>
   <script src="header.js?v=nav1" defer></script>
 </head>
@@ -231,12 +232,44 @@
     <section id="live" class="panel" data-page="live" aria-labelledby="liveHeading">
       <div class="section-heading">
         <div><p class="eyebrow">FLOCKVILLE BROADCAST</p><h2 id="liveHeading">Draft night live</h2></div>
-        <button id="liveFullscreenBtn" class="button secondary">Fullscreen broadcast</button>
+        <div class="night-actions">
+          <button type="button" class="button secondary" id="livePreview">Preview draw</button>
+          <button type="button" class="button secondary night-audio" aria-pressed="false">Sound off</button>
+          <button id="liveFullscreenBtn" class="button secondary">Fullscreen broadcast</button>
+        </div>
       </div>
-      <p class="helper-text">Reveals update about every two seconds. Only picks already revealed by the commissioner are shared.</p>
       <p id="liveStatus" role="status">Connecting to the broadcast…</p>
-      <div id="liveWinner" class="hub-live-winner"></div>
-      <ol id="livePicks" class="hub-live-picks"></ol>
+      <div class="night-layout">
+        <div class="night-set" id="watchStudio" data-cue="idle">
+          <div class="night-bar">
+            <span id="watchSignal">Standby</span>
+            <span id="watchSeason">Flockville</span>
+          </div>
+          <div class="night-view" aria-hidden="true">
+            <div id="watchCanvas" hidden><canvas></canvas></div>
+            <div class="night-fallback">
+              <img src="assets/flockville-energy-logo.png" width="508" height="337" alt="" />
+              <div id="watchBall"></div>
+            </div>
+            <div class="night-haze"></div>
+            <div class="night-wings"><i></i><i></i></div>
+            <div class="night-foil"></div>
+          </div>
+          <div class="night-strip" id="liveWinner" role="status" aria-atomic="true">
+            <span class="team-badge" id="watchBadge" aria-hidden="true" hidden></span>
+            <div><p id="watchPick">Draft lottery</p>
+              <h3 id="watchTeam">Flockville</h3>
+              <p id="watchOwner">Waiting for the commissioner</p>
+            </div>
+          </div>
+        </div>
+        <aside class="night-board" aria-labelledby="watchBoardTitle">
+          <div><h3 id="watchBoardTitle">Draft order</h3><span id="watchCount"></span></div>
+          <p id="watchEmpty">Picks appear here as the commissioner reveals them.</p>
+          <ol id="livePicks" class="hub-live-picks" tabindex="0" aria-label="Published picks"></ol>
+        </aside>
+      </div>
+      <p class="helper-text">Watch Live checks for published picks every two seconds. The animation illustrates the draw. Ball counts and motion don’t determine the odds.</p>
     </section>
 
     <section id="ability-guide" class="panel ability-guide" data-page="ability" aria-labelledby="abilityGuideHeading">
@@ -494,31 +527,36 @@
         </div>
       </div>
 
-      <div class="machine lottery-stage">
-        <div class="stage-heading">
+      <div class="machine lottery-stage night-set" id="drawStudio" data-cue="idle">
+        <div class="stage-heading night-bar">
           <p class="eyebrow">FLOCKVILLE · DRAFT NIGHT</p>
           <span id="drawProgress">Ready to reveal</span>
         </div>
         <progress id="stageProgress" class="stage-progress" value="0" max="1" aria-label="Picks revealed"></progress>
-        <div class="lottery-3d" hidden aria-hidden="true">
-          <canvas class="lottery-3d-canvas"></canvas>
-        </div>
-        <div class="machine-illustration" aria-hidden="true">
-          <div class="machine-cap"><span></span></div>
-          <div class="machine-orb" data-phase="ready">
-            <div class="lottery-balls">
-              <i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
-            <div class="extracted-ball"></div>
+        <div class="night-view" aria-hidden="true">
+          <div class="lottery-3d" hidden aria-hidden="true">
+            <canvas class="lottery-3d-canvas"></canvas>
           </div>
-          <div class="machine-stand"><span>FLOCKVILLE <b>·</b> DRAFT LOTTERY</span></div>
+          <div class="machine-illustration" aria-hidden="true">
+            <div class="machine-cap"><span></span></div>
+            <div class="machine-orb" data-phase="ready">
+              <div class="lottery-balls">
+                <i></i><i></i><i></i><i></i><i></i><i></i>
+                <i></i><i></i><i></i><i></i><i></i><i></i>
+              </div>
+              <div class="extracted-ball"></div>
+            </div>
+            <div class="machine-stand"><span>FLOCKVILLE <b>·</b> DRAFT LOTTERY</span></div>
+          </div>
+          <div class="night-haze"></div>
+          <div class="night-wings"><i></i><i></i></div>
+          <div class="night-foil"></div>
         </div>
-        <div class="winner-card">
-          <p id="winnerPick" class="eyebrow">The next pick awaits</p>
+        <div class="winner-card night-strip">
           <span id="winnerBadge" class="team-badge" aria-hidden="true" hidden></span>
+          <div><p id="winnerPick" class="eyebrow">The next pick awaits</p>
           <h3 id="machineText" class="machine-text">Ready for draft night</h3>
-          <p id="winnerOwner">Original team and pick owner will appear here.</p>
+          <p id="winnerOwner">Original team and pick owner will appear here.</p></div>
         </div>
         <div class="presentation-controls">
           <label for="animationSpeed">Reveal speed</label>
@@ -526,6 +564,7 @@
             <option value="normal">Normal</option>
             <option value="fast">Fast</option>
           </select>
+          <button type="button" class="button secondary night-audio" aria-pressed="false">Sound off</button>
           <button id="skipAnimationBtn" class="button secondary" disabled>Skip Animation / Reveal All</button>
         </div>
         <p class="helper-text">The machine shows decorative balls, not weighted odds. CPU-locked teams receive no lottery balls and stay in their pre-lottery slots. Results are calculated before the reveal, and speed, skip, logos or 3D fallback never change the order. Reduced motion uses a still reveal.</p>
@@ -901,12 +940,13 @@
   <script src="lottery-tools.js"></script>
   <script src="lottery-team-branding.js"></script>
   <script src="lottery-ball-sim.js"></script>
-  <script src="lottery-stage-3d.js"></script>
+  <script src="lottery-show.js?v=1"></script>
+  <script src="lottery-stage-3d.js?v=night1"></script>
   <script src="league-rules.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=night1"></script>
   <script src="league-guide.js"></script>
   <script src="advance-clock.js?v=home1"></script>
-  <script src="league-hub.js?v=home1"></script>
+  <script src="league-hub.js?v=night1"></script>
   <script src="history-browser.js"></script>
   <script src="team-selection.js"></script>
   <script src="selection-view.js?v=announce1"></script>
