@@ -89,10 +89,20 @@ test("only a verified commissioner can publish, without choosing a channel, mess
   assert.equal(d.writes.length,0);
 });
 
+test("default publication and retries list linked coaches without notifying the entire roster",async()=>{
+  const d=setup();
+  assert.equal((await d.run("publish",2,{notify:[id]})).code,400);
+  assert.equal((await d.run("retry",2,{notify:true})).code,400);
+  const result=await d.run("publish");
+  assert.equal(result.status.delivered,3);
+  assert.ok(d.writes[0].body.content.includes("<@"+id+">"));
+  assert.deepEqual(d.writes[0].body.allowed_mentions,{parse:[],users:[]});
+});
+
 test("first confirmation posts numbered members once, republication edits in place and withdraw clears names",async()=>{
   const d=setup();
   d.dropReceipt=true;
-  const first=await d.run("publish");
+  const first=await d.run("publish",2,{notify:true});
   assert.equal(first.status.message_id,message);
   assert.equal(first.status.delivered,3);
   assert.equal(d.writes.length,1);

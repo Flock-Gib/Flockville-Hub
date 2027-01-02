@@ -52,7 +52,7 @@ export function messageFor(entries, editing) {
   return {content, embeds:[embed], allowed_mentions: {parse:[], users:editing ? [] : ids}};
 }
 
-async function post(job, token, request) {
+async function post(job, token, request, notify) {
   const path = "/channels/" + CHANNEL + "/messages";
   const previous = job.message_id;
   if (previous && !snowflake(previous)) throw new DeliveryError("Check the saved announcement ID.");
@@ -68,7 +68,7 @@ async function post(job, token, request) {
     if (!job.entries.length) return null;
     result = await discord(token, request, path, {
       method:"POST", body:JSON.stringify({
-        ...messageFor(job.entries, Boolean(previous)),
+        ...messageFor(job.entries, Boolean(previous) || !notify),
         nonce:"flock-order-" + job.version, enforce_nonce:true,
       }),
     });
@@ -102,7 +102,7 @@ function database(env, auth, request) {
   };
 }
 
-async function deliver(version, db, token, request) {
+async function deliver(version, db, token, request, notify) {
   const lease = crypto.randomUUID();
   const now = new Date();
   const target = slot + "&version=eq." + version;
@@ -123,7 +123,7 @@ async function deliver(version, db, token, request) {
   const claimed = target + fields + "&lease=eq." + lease;
   let message_id;
   try {
-    message_id = await post(job, token, request);
+    message_id = await post(job, token, request, notify);
   } catch (error) {
     await db(claimed, unlock, true).catch(()=>{});
     throw error;
@@ -147,7 +147,8 @@ export async function handleAnnouncement(req, env, request=fetch) {
   const action = input?.action;
   const revision = input?.revision;
   if (!["check","publish","withdraw","reset","retry"].includes(action) ||
-      Object.keys(input).some(key => !["action","revision"].includes(key)) ||
+      Object.keys(input).some(key => !["action","revision","notify"].includes(key)) ||
+      (input.notify !== undefined && (action !== "publish" || typeof input.notify !== "boolean")) ||
       (action !== "check" && (!Number.isInteger(revision) || revision < 0 || revision > 2147483647)) ||
       (action === "retry" && !revision))
     return reply(400,{message:"Invalid announcement request."});
@@ -175,7 +176,7 @@ export async function handleAnnouncement(req, env, request=fetch) {
   // The publication has committed. A bot failure must not rerun the draw,
   // roll back the website, or falsely report a successful Discord delivery.
   try {
-    const status = await deliver(version, db, env.token, request);
+    const status = await deliver(version, db, env.token, request, input.notify === true);
     return reply(200,{revision:version,status});
   } catch (e) {
     const warning = e instanceof DeliveryError ? e.message : "Discord delivery is unconfirmed. Refresh the board and retry.";

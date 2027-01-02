@@ -247,3 +247,31 @@
 @media print {
   #selPrivate, #selManage, #selStatus { display: none !important; }
 }
+
+/* The live selection card stays in the Hub's normal layout on phones. */
+.sel-launch, .sel-clock, .sel-sub {
+  display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+}
+.sel-launch > div { flex: 1 1 370px; min-width: 0; }
+#selection .sel-sharing { display:flex; align-items:center; gap:9px; line-height:1.5; }
+#selection .sel-sharing input { flex:none; width:19px; height:19px; min-height:0; margin:0; accent-color:var(--accent); }
+.sel-clock {
+  padding:clamp(14px,2vw,23px); margin-top:16px; border:1px solid #79578f;
+  border-radius:12px; background:linear-gradient(110deg,#3b235d,#211932 67%,#1c1529);
+}
+.sel-clock > div:first-child { flex:1 1 200px; min-width:0; }
+.sel-clock small { font-size:.74rem; font-weight:800; color:#ffdb88; text-transform:uppercase; letter-spacing:.09em; }
+.sel-clock strong { display:block; font-size:clamp(1.3rem,3vw,1.8rem); margin-top:4px; line-height:1.25; }
+.sel-meter { color:#f0e7ff; font-size:.87rem; }
+.sel-meter progress { display:block; width:144px; max-width:100%; margin-top:6px; accent-color:#ffcc69; height:9px; }
+.sel-running .sel-clock { margin:0 0 12px; }
+.sel-running summary { cursor:pointer; font-weight:650; padding:12px 0; }
+.sel-sub { align-items:end; justify-content:flex-start; }
+.sel-sub label { min-width:0; }
+.sel-order li > div { min-width:0; }
+.sel-order li small { display:block; color:#d4cae3; font-size:.86rem; margin-top:3px; }
+.sel-order li img { margin-left:auto; flex-shrink:0; object-fit:contain; border-radius:50%; padding:2px; background:white; border:2px solid #bc9cec; }
+.sel-order .sel-current { box-shadow:inset 0 0 0 1px #e3b96b; background:#332448; }
+.sel-order .sel-current small { color:#ffdb88; font-weight:750; }
+.sel-sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#selection .sel-team:disabled[aria-pressed="false"] { opacity:1; }
