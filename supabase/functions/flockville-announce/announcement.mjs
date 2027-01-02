@@ -1,7 +1,6 @@
 import { CHANNEL, DeliveryError, checkChannel, discord, snowflake } from "./channel.mjs";
+import { BOARD, card, count, hubButton, manualName, ranked, row } from "../_shared/selection-cards.mjs";
 
-const hub = "https://flockvillecfm.app";
-const board = hub + "/?page=selection";
 const slot = "/flockville_selection_announcement?id=eq.1";
 const headers = {
   "Access-Control-Allow-Origin":"*",
@@ -11,45 +10,40 @@ const headers = {
 };
 const reply = (status,data) => Response.json(data,{status,headers});
 
-// A manually entered handle is literal text, never a mention, link or Discord command.
-function plain(name) {
-  return name.normalize("NFKC").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,"")
-    .replace(/[@<>*_`~|\\[\]():#\/]/g, char => String.fromCharCode(char.charCodeAt(0) + 0xfee0))
-    .trim().slice(0,128) || "Unlinked member";
-}
-
-export function messageFor(entries, editing) {
+export function messageFor(entries, silent) {
   if (!Array.isArray(entries) || entries.length > 32)
     throw new DeliveryError("Invalid published order. Refresh the board.");
   const ids = [];
-  const lines = entries.map(({name,discord_id:id}, i) => {
-    const rank = String(i+1).padStart(2,"0");
-    if (snowflake(id)) ids.push(id);
-    return "`" + rank + "`  " + (snowflake(id) ? "<@" + id + ">" : plain(name));
-  });
-  // Discord resolves notification mentions in content. Let unusually long
-  // manual entries continue in the embed without losing any selections.
-  let content = lines.length ? "## FLOCKVILLE  •  TEAM SELECTION ORDER" : "";
-  let count = 0;
-  for (const line of lines) {
-    if (content.length + line.length + 1 > 2000) break;
-    content += "\n" + line;
-    count++;
+  const list = ranked(entries.map(({name,discord_id:id}) => {
+    if (!snowflake(id)) return manualName(name);
+    if (!silent) ids.push(id);
+    return "<@" + id + ">";
+  }));
+
+  // The optional first-post notification must include each mention in content.
+  // Normally the entire list sits inside one card. Long mixed rosters can keep
+  // all 32 names in the card and send just the notification line above it.
+  let content = "";
+  let ranksInContent = false;
+  if (ids.length) {
+    const tagged = "## FLOCKVILLE  •  TEAM SELECTION ORDER\n" + list;
+    if (tagged.length <= 2000) {
+      content = tagged;
+      ranksInContent = true;
+    } else {
+      content = ids.map(id => "<@" + id + ">").join(" ");
+    }
   }
-  const more = lines.slice(count).join("\n");
-  const embed = {
-    color: 0x9954ee,
-    author: {name: "FLOCKVILLE  •  MADDEN 27"},
-    title: lines.length ? "Flockville team selection" : "Team selection order withdrawn",
-    url: board,
-    thumbnail: {url: hub + "/assets/flockville-energy-logo.png"},
-    description: lines.length
-      ? (more ? more+"\n\n" : "") + "**" + lines.length + (lines.length === 1 ? " pick" : " picks") +
-        "**  ·  [Open the live board ↗](" + board + ")"
-      : "The commissioner has taken down the order. Check the live board for updates.",
-    footer: {text: "NO CHEESE. JUST BALL."},
-  };
-  return {content, embeds:[embed], allowed_mentions: {parse:[], users:editing ? [] : ids}};
+  const embed = list ? card({
+    title:ranksInContent ? "The order is set" : "Team selection order",
+    description:ranksInContent ? "Watch this channel for your turn. Look for the Choose team button when you’re up." : list,
+    url:BOARD, banner:true,
+    footer:count(entries.length, "coach", "coaches") + "  •  Waiting for the first pick",
+  }) : card({
+    title:"Team selection order withdrawn", url:BOARD,
+    description:"The commissioner has taken down the order. Check the Hub for updates.",
+  });
+  return {content, embeds:[embed], components:[row(hubButton())], allowed_mentions:{parse:[], users:ids}};
 }
 
 async function post(job, token, request, notify) {

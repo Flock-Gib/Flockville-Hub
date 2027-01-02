@@ -1,4 +1,4 @@
-import { APP, CHANNEL, GUILD, ROLE, Problem, application, connect, menu, confirmation, receipt, sendTurn, replyPrivate, snowflake } from "./discord.mjs";
+import { APP, CHANNEL, GUILD, ROLE, Problem, application, connect, menu, confirmation, receipt, notice, sendTurn, replyPrivate, snowflake } from "./discord.mjs";
 
 const messages={
   STALE:"That turn has ended. Use the latest message in the selection channel.",
@@ -77,7 +77,7 @@ async function admin(req,env) {
 
 const bytes=hex=>Uint8Array.from(hex.match(/../g),pair=>parseInt(pair,16));
 function privateNotice(content) {
-  return Response.json({type:4,data:{content,flags:64,allowed_mentions:{parse:[]}}});
+  return Response.json({type:4,data:{...notice(content),flags:64,allowed_mentions:{parse:[]}}});
 }
 async function act(env,interaction,kind,rev,arg) {
   const who={p_user:interaction.member.user.id};
@@ -85,16 +85,16 @@ async function act(env,interaction,kind,rev,arg) {
   try{
     if(kind==="lock"){
       const saved=await turn(env,"claim",rev,{...who,p_team:arg});
-      response={content:receipt(arg)};
+      response=receipt(arg);
       try {await dispatch(env,saved.revision);}
       catch {
-        response.content+=" The commissioner can retry the Discord update from the Hub.";
+        response.content="The commissioner can retry the Discord update from the Hub.";
       }
     } else {
       const info=await turn(env,"menu",rev,who);
       response=kind==="team"?confirmation(rev,info,interaction.data.values[0]):menu(rev,info);
     }
-  }catch(e){response={content:errorText(e)};}
+  }catch(e){response=notice(errorText(e));}
   const update=()=>replyPrivate(env,interaction.token,response);
   await update().catch(update).catch(()=>console.warn("Private turn receipt unavailable."));
 }
