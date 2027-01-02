@@ -28,13 +28,13 @@ jobs:
             if (!result.ok) throw Error("HTTP "+result.status+" on "+file);
             if (file === "index.html") {
               const html=await result.text();
-              if (!["selection-view.js?v=turns1", "supabase-history.js?v=turns1","selection.css?v=turns1"].every(src=>html.includes(src))) throw Error("Awaiting published selection page");
+              if (!["selection-view.js?v=turns2", "supabase-history.js?v=turns1","selection.css?v=turns2"].every(src=>html.includes(src))) throw Error("Awaiting published selection page");
             } else if (!fs.readFileSync(file).equals(Buffer.from(await result.arrayBuffer()))) {
               throw Error("Version mismatch on "+file);
             }
           }
           (async()=>{
-            const files = ["?page=selection","selection-view.js?v=turns1","selection.css?v=turns1",
+            const files = ["?page=selection","selection-view.js?v=turns2","selection.css?v=turns2",
               "supabase-history.js?v=turns1","team-selection.js","lottery-stage-3d.js?v=night2","assets/league/draft-machine.webp",
               ...Object.values(require("./assets/team-logos/manifest.json").logos)];
             require("./supabase-config.js");

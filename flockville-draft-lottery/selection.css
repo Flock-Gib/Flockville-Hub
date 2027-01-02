@@ -262,6 +262,9 @@
 .sel-clock > div:first-child { flex:1 1 200px; min-width:0; }
 .sel-clock small { font-size:.74rem; font-weight:800; color:#ffdb88; text-transform:uppercase; letter-spacing:.09em; }
 .sel-clock strong { display:block; font-size:clamp(1.3rem,3vw,1.8rem); margin-top:4px; line-height:1.25; }
+.sel-latest { flex:1.45 1 260px; min-width:0; }
+.sel-latest div { margin-top:5px; line-height:1.45; font-size:.96rem; font-weight:650; }
+.sel-clock .sel-latest small { color:#d9bcff; }
 .sel-meter { color:#f0e7ff; font-size:.87rem; }
 .sel-meter progress { display:block; width:144px; max-width:100%; margin-top:6px; accent-color:#ffcc69; height:9px; }
 .sel-running .sel-clock { margin:0 0 12px; }

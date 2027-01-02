@@ -18,12 +18,18 @@
   const teamFor = code => S.teams.find(t=>t.id===code);
   const session = () => announcement?.turn_state;
   let lastOrder = "", refreshing = false;
+  function latestPick(names,turns) {
+    const i=turns.teams.findLastIndex(code=>teamFor(code));
+    return i<0 ? "" : "Pick #"+(i+1)+" · "+names[i]+" selected the "+teamFor(turns.teams[i]).name;
+  }
   function turnHeader(names,turns) {
+    const latest=latestPick(names,turns);
     const count=turns.teams.filter(Boolean).length;
     const live=turns.state==="live";
     const head=live?"Pick #"+turns.next+" · On the clock":turns.state==="paused"?"Picks paused":"Selection complete";
     return `<div class="sel-clock">
       <div><small>${head}</small><strong>${live?esc(names[turns.next-1]||"") :count+" of "+names.length+" assigned"}</strong></div>
+      ${latest?`<div class="sel-latest"><small>Latest pick</small><div>${esc(latest)}</div></div>`:""}
       <div class="sel-meter">${count} / ${names.length} picked<progress value="${count}" max="${names.length}" aria-label="Teams assigned"></progress></div>
       ${live?`<a target="_blank" rel="noopener noreferrer" href="${channel}">Open Discord ↗</a>`:""}
     </div>`;
@@ -50,7 +56,9 @@
       <h4>Waiting for the draw</h4>
       <p>The order will appear here when the commissioner publishes it.</p></div>`;
     $("selCopy").hidden=!published.length;
-    $("selPublicStatus").textContent=turns?.state==="live"?"Pick #"+turns.next+" · "+published[turns.next-1]+" is up in Discord.":"";
+    const status=turns?.state==="live"?"Pick #"+turns.next+" · "+published[turns.next-1]+" is up in Discord."
+      :turns?.state==="complete"?"Selection complete.":"Picks paused.";
+    $("selPublicStatus").textContent=turns?[latestPick(published,turns),status].filter(Boolean).join(". "):"";
     $("selPublicStatus").className="sel-sr-only";
   }
   function lock(value) {

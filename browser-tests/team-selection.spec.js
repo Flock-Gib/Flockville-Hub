@@ -333,6 +333,7 @@ test("the public board follows Discord picks and the commissioner can pause, res
   data.advance("claim","BAL");
   await expect(page.locator(".sel-running strong")).toHaveText("Jay",{timeout:11000});
   await expect(page.getByLabel("Team for Morgan")).toHaveValue("BAL");
+  await expect(page.locator(".sel-running .sel-latest")).toContainText("Morgan selected the Baltimore Ravens");
   await expect(page.locator("#selOnBehalf option[value=BAL]")).toHaveCount(0);
   await page.locator(".sel-running summary").click();
   await page.locator("#selOnBehalf").selectOption("CHI");
@@ -344,11 +345,14 @@ test("the public board follows Discord picks and the commissioner can pause, res
   await expect(page.locator("#selNames li small")).toHaveText(["Baltimore Ravens","Chicago Bears","On the clock"]);
   await expect(page.locator("#selNames")).not.toContainText(/Reserved|Dallas|Giants|Top 10/);
   await expect(page.locator("#selNames img")).toHaveCount(2);
+  await expect(page.locator("#selNames .sel-latest")).toContainText("Pick #2 · Jay selected the Chicago Bears");
   await fits(page);
   const reads=data.privateReads;
   data.advance("claim","BUF");
   await expect(page.locator("#selNames .sel-clock")).toContainText("Selection complete",{timeout:11000});
   await expect(page.locator("#selNames li small")).toHaveText(["Baltimore Ravens","Chicago Bears","Buffalo Bills"]);
+  await expect(page.locator("#selNames .sel-latest")).toContainText("Pick #3 · Casey selected the Buffalo Bills");
+  await expect(page.locator("#selPublicStatus")).toContainText("Casey selected the Buffalo Bills. Selection complete.");
   expect(data.privateReads).toBe(reads);
   await expect(page.locator("#selPrivate")).toBeEmpty();
   await fits(page);
@@ -366,6 +370,7 @@ test("private sessions keep the public Hub names-only, retry does not repeat a p
   await page.locator("#selManage").click();
   await expect(page.locator("#selNames li b")).toHaveText(data.names);
   await expect(page.locator("#selNames")).not.toContainText(/Green Bay|clock|Reserved/);
+  await expect(page.locator("#selNames .sel-latest")).toHaveCount(0);
   await page.locator("#selManage").click();
   await action("withdraw").click();
   await expect(action("reopen")).toBeVisible();
