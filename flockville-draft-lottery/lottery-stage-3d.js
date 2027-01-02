@@ -264,6 +264,7 @@
       return resource;
     };
     const releaseAll = () => {
+      container?.removeAttribute("data-starting");
       root.cancelAnimationFrame(frame);
       frame = 0;
       resizeObserver?.disconnect();
@@ -283,9 +284,13 @@
     };
     try {
       if (!container || !canvas || !root.WebGLRenderingContext) return null;
-      const THREE = await loadThree();
-      if (!THREE) return null;
       stages.get(canvas)?.dispose();
+      container.setAttribute("data-starting", "");
+      const THREE = await loadThree();
+      if (!THREE) {
+        container.removeAttribute("data-starting");
+        return null;
+      }
       const spectator = Boolean(options.spectator);
       const compact = (container.parentElement?.clientWidth || root.innerWidth) < 620;
 
@@ -794,6 +799,7 @@
         renderer.setSize(width, height, false);
         fitCamera();
       };
+      container.hidden = false;
       resize();
       resizeObserver = root.ResizeObserver ? new ResizeObserver(resize) : null;
       resizeObserver?.observe(container);
@@ -1054,11 +1060,13 @@
         root.cancelAnimationFrame(frame);
         frame = 0;
         container.hidden = true;
+        container.removeAttribute("data-starting");
         try {
           onUnavailable?.();
         } catch {}
       };
 
+      let firstFrame = true;
       let slowFrames = 0;
       let settledFrames = 0;
       function renderFrame() {
@@ -1116,6 +1124,10 @@
           updateMedallion();
           moveCamera();
           renderer.render(scene, camera);
+          if (firstFrame) {
+            container.removeAttribute("data-starting");
+            firstFrame = false;
+          }
           frame = root.requestAnimationFrame(renderFrame);
         } catch (error) {
           createLotteryStage3d.lastError = String(error?.message || error);
@@ -1129,7 +1141,6 @@
       };
       canvas.addEventListener("webglcontextlost", contextLost, { once: true });
 
-      container.hidden = false;
       frame = root.requestAnimationFrame(renderFrame);
 
       const stage = {
