@@ -97,6 +97,8 @@ test("32 teams fit two private menus. A selection can change until confirmed. On
   const [order,ping]=d.messages;
   assert.equal(order.method,"PATCH");assert.match(order.body.embeds[0].description,/Baltimore Ravens/);
   assert.deepEqual(order.body.allowed_mentions,{parse:[]});
+  assert.ok(ping.body.content.includes("**Pick #1**  ·  <@"+first+"> selected the **Baltimore Ravens**."));
+  assert.ok(ping.body.content.includes("<@"+next+">, you’re on the clock."));
   assert.equal(ping.method,"POST");assert.deepEqual(ping.body.allowed_mentions,{parse:[],users:[next]});
   assert.equal(ping.body.components[0].components[0].custom_id,"fv:open:21");assert.equal(ping.body.enforce_nonce,true);
   await d.event(confirm);
@@ -133,4 +135,27 @@ test("failed send does not undo a claim, and finish/paused/manual messages canno
     for(const m of d.messages){assert(!JSON.stringify(m).includes("@everyone"));assert(!m.body.allowed_mentions.users?.length)}
     assert.equal(d.messages.length,state==="paused"?1:2);
   }
+});
+
+
+test("public turn notices use the configured channel and show the last real pick without exposing private assignments",async()=>{
+  const d=setup();
+  assert.equal(GUILD,"715769614730133575");
+  assert.equal(CHANNEL,"1389327755115495525");
+  const entries=[{name:"Morgan",discord_id:first},{name:"Jamie",discord_id:next},{name:"Reserved"}];
+  const send=async(state,teams,nextPick,revision)=>{
+    await sendTurn(d.env,{message:msg,entries,turns:{state,teams,next:nextPick,revision}});
+    return d.messages.at(-1).body;
+  };
+  const initial=await send("live",[null,null,"SET"],1,21);
+  assert.doesNotMatch(initial.content,/selected|Reserved|SET/);
+  assert.deepEqual(initial.allowed_mentions,{parse:[],users:[first]});
+  const final=await send("complete",["BAL","GB","SET"],null,23);
+  assert.ok(final.content.includes("**Pick #2**  ·  <@"+next+"> selected the **Green Bay Packers**."));
+  assert.match(final.content,/Team selection complete/);
+  assert.doesNotMatch(final.content,/Reserved|SET/);
+  assert.deepEqual(final.allowed_mentions,{parse:[]});
+  assert.equal(d.messages.filter(m=>m.method==="POST").length,2);
+  const manual=await send("complete",["BAL","GB","CHI"],null,24);
+  assert.match(manual.content,/Reserved selected the \*\*Chicago Bears/);
 });

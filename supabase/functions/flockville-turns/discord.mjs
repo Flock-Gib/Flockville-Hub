@@ -95,12 +95,21 @@ export function confirmation(rev,info,code) {
     components:[row(button("Confirm "+code,tag("lock",rev,code),3),button("Change team",tag("change",rev),2))]};
 }
 export function receipt(code) {return "You selected the **"+teamNames[code]+"**. Your pick is locked.";}
+const coach = entry => snowflake(entry.discord_id) ? "<@"+entry.discord_id+">" : safe(entry.name);
+
+// Confirmed turns fill in order. A previously assigned slot is private and
+// can follow the last confirmed pick, including at the end of the draw.
+function latestPick(entries,turns) {
+  const i=turns.teams.findLastIndex(code=>Object.hasOwn(teamNames,code));
+  if(i<0)return "";
+  return "**Pick #"+(i+1)+"**  ·  "+coach(entries[i])+" selected the **"+teamNames[turns.teams[i]]+"**.\n";
+}
 function order({entries,turns}) {
   const live=turns.state==="live";
   const list=entries.map((e,i)=>{
     const team=turns.teams[i];
     const label=team==="SET"?"Assigned":team?teamNames[team] : live && i+1===turns.next?"**ON THE CLOCK**":"";
-    const member=snowflake(e.discord_id)?"<@"+e.discord_id+">":safe(e.name);
+    const member=coach(e);
     return "**"+String(i+1).padStart(2,"0")+"**  "+member+(label?"  ·  "+label:"");
   });
   const done=turns.teams.filter(Boolean).length;
@@ -121,16 +130,17 @@ export async function sendTurn(env,job) {
   const board=order(job);
   const published=await send(PATH+"/"+message,"PATCH",board) || await post(board,"fv-board-"+t.revision);
   const link="https://discord.com/channels/"+GUILD+"/"+CHANNEL+"/"+published.id;
+  const latest=latestPick(entries,t);
   if(t.state==="live"){
     const entry=entries[t.next-1];
     const id=entry.discord_id;
     const target=snowflake(id)?"<@"+id+">, you’re on the clock.":"Commissioner, record the pick for **"+safe(entry.name)+"** on the Hub.";
     const action=snowflake(id)?[button("Choose team",tag("open",t.revision))]:[];
-    await post({content:"**Pick #"+t.next+" of "+entries.length+"**  ·  "+target,
+    await post({content:latest+"**Pick #"+t.next+" of "+entries.length+"**  ·  "+target,
       components:[row(...action,{type:2,style:5,label:"Selection order",url:link})],
       allowed_mentions:{parse:[],users:snowflake(id)?[id]:[]}},"fv-turn-"+t.revision);
   }else if(t.state==="complete"){
-    await post({content:"**Team selection complete.** [View the final order]("+link+")",allowed_mentions:noMentions},"fv-done-"+t.revision);
+    await post({content:latest+"**Team selection complete.** [View the final order]("+link+")",allowed_mentions:noMentions},"fv-done-"+t.revision);
   }
   return published.id;
 }
