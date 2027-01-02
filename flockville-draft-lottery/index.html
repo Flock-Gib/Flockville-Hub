@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Flockville’s Madden 27 league rules, position conversions, ability guide, live draft lottery and history." />
   <title>FLOCKVILLE HUB | Ability Guide &amp; Draft Lottery</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/league/app-180.png" />
+  <meta name="theme-color" content="#100c1a" />
+  <meta name="apple-mobile-web-app-title" content="Flockville" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" href="assets/flockville-energy-logo.png" type="image/png" />
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="league.css?v=home1" />
+  <link rel="stylesheet" href="league.css?v=weekly1" />
+  <link rel="stylesheet" href="game-day.css?v=weekly1" />
   <link rel="stylesheet" href="selection.css?v=turns2" />
   <link rel="stylesheet" href="header.css?v=nav1" />
   <link rel="stylesheet" href="lottery-show.css?v=2" />
@@ -76,6 +82,10 @@
         </span>
         <p id="homeAnnouncements"></p>
       </div>
+      <div id="homeHappening" aria-live="polite" hidden>
+        <a id="selectionNow" href="?page=selection" hidden><strong>Team selection is live</strong>Follow the picks →</a>
+        <a id="lotteryNow" href="?page=live" hidden><strong>Draft lottery is live</strong>Watch the draw →</a>
+      </div>
       <div class="home-layout">
         <div class="home-lead">
           <div class="home-feature">
@@ -91,9 +101,9 @@
             </div>
           </div>
           <div id="homeStats" role="group" aria-label="League overview">
-            <div><span>Current season</span><strong id="homeSeason">—</strong></div>
+            <div><span>Current season</span><strong id="homeSeason">—</strong><small id="homeWeek" hidden></small></div>
             <div class="advance-stat">
-              <span>Next advance</span>
+              <span id="advanceLabel">Next advance</span>
               <div id="advanceClock" role="timer" aria-live="off" hidden>
                 <b id="advanceHours"></b>h <b id="advanceMinutes"></b>m <b id="advanceSeconds"></b>s
               </div>
@@ -103,32 +113,46 @@
             <div><span id="homeArchiveLabel">League archive</span><strong id="homeArchive">—</strong></div>
           </div>
         </div>
-        <div class="tools-list">
-          <h3 class="hub-heading">League tools</h3>
-          <a href="?page=ability">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
-            <span><strong>Ability Guide</strong><small>Compare ratings and check ability limits.</small></span>
-          </a>
-          <a href="?page=selection">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
-            <span><strong>Team selection</strong><small>Follow the order and confirmed team picks.</small></span>
-          </a>
-          <a href="?page=conversions">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
-            <span><strong>Conversions</strong><small>Check ratings for a position change.</small></span>
-          </a>
-          <a href="?page=lottery">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
-            <span><strong>Lottery</strong><small>Review the odds for each draft pick.</small></span>
-          </a>
-          <a href="?page=history">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
-            <span><strong>History</strong><small>Find previous picks and compare seasons.</small></span>
-          </a>
-          <a href="?page=live">
-            <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>
-            <span><strong>Watch live</strong><small>Follow the lottery draw pick by pick.</small></span>
-          </a>
+        <div class="home-tools">
+          <section id="game-day" aria-labelledby="gameDayTitle">
+            <h3 class="hub-heading" id="gameDayTitle">Game Day Central</h3>
+            <div class="game-links">
+              <a href="?page=rules&amp;topic=fourth"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v9h18V3M12 12v9m-4 0h8"/><path d="m9 6 3-3 3 3m-3-3v5"/></svg>Fourth downs</a>
+              <a href="?page=rules&amp;topic=stats"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V12m8 8V5m8 15v-9M2 3h20" /></svg>Stat limits</a>
+              <a href="?page=rules&amp;topic=abilities"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 6-5 9-8 11-3-2-8-5-8-11V5l8-3Z"/><path d="m8 11 3 3 5-6"/></svg>Ability rules</a>
+              <a href="?page=rules&amp;topic=gameday"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/></svg>Streaming</a>
+            </div>
+          </section>
+          <div class="tools-title">
+            <h3 class="hub-heading">League tools</h3>
+            <a class="neon-link" href="https://neonsportz.com/leagues/FLOCK" target="_blank" rel="noopener noreferrer">NeonSportz <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+          </div>
+          <div class="tools-list">
+            <a id="tool-ability" href="?page=ability">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg>
+              <span><strong>Ability Guide</strong><small>Compare ratings and check ability limits.</small></span>
+            </a>
+            <a id="tool-conversions" href="?page=conversions">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4M20 7l-4 4M4 17l4-4"/></svg>
+              <span><strong>Conversions</strong><small>Check ratings for a position change.</small></span>
+            </a>
+            <a id="tool-selection" href="?page=selection">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v3H4zM11 6.5h9M4 11h3v3H4zM11 12.5h9M4 17h3v3H4zM11 18.5h9"/></svg>
+              <span><strong>Team selection</strong><small>Follow the order and confirmed team picks.</small></span>
+            </a>
+            <a id="tool-lottery" href="?page=lottery">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M10.5 9.5 13 7v10m-3 0h6"/></svg>
+              <span><strong>Lottery</strong><small>Review the odds for each draft pick.</small></span>
+            </a>
+            <a id="tool-history" href="?page=history">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+              <span><strong>History</strong><small>Find previous picks and compare seasons.</small></span>
+            </a>
+            <a id="tool-live" href="?page=live">
+              <svg class="tool-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M7 7a7 7 0 0 0 0 10m10-10a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M20 4a11 11 0 0 1 0 16"/></svg>
+              <span><strong>Watch live</strong><small>Follow the lottery draw pick by pick.</small></span>
+            </a>
+          </div>
         </div>
         <aside id="homeDiscord" aria-label="Flockville Discord"></aside>
         <template id="discordTemplate">
@@ -142,6 +166,7 @@
           <div class="news-board">
             <div class="advance-schedule">
               <h4><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>Advance schedule</h4>
+              <p id="specialAdvance" hidden></p>
               <div class="advance-days">
                 <span>Mon</span><span>Wed</span><span>Fri</span>
                 <strong>10 PM ET</strong>
@@ -155,18 +180,51 @@
             <div id="homeEvent"></div>
             <div class="hub-status" hidden><span id="hubStatus" role="status"></span><button class="retry-dashboard" id="hubRetry" type="button" hidden>Retry</button></div>
           </div>
+          <div class="home-install" id="installBox">
+            <img src="assets/league/app-192.png" alt="" width="44" height="44" />
+            <div><strong>Flockville Hub</strong>
+              <button id="installHub" type="button" aria-expanded="false" aria-controls="installHelp">Add to home screen <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
+            </div>
+            <p id="installHelp" hidden></p>
+          </div>
         </div>
       </div>
       <details class="commissioner-only hub-editor">
         <summary>Edit league dashboard</summary>
         <p class="helper-text">Published to everyone. Do not include private information. Event time uses your current time zone.</p>
-        <label>Current season <input id="hubSeason" type="number" min="1000" max="9999" /></label>
+        <div class="hub-fields">
+          <label>Current season <input id="hubSeason" type="number" min="1000" max="9999" /></label>
+          <label>Week or stage <input id="hubWeek" type="text" placeholder="Week 4 or Wild Card" maxlength="32" /></label>
+        </div>
         <label>Announcements <textarea id="hubAnnouncements" rows="4" maxlength="4000" aria-describedby="announcementHint"></textarea></label>
         <p id="announcementHint" class="helper-text">Put the newest announcement first, one per line. The first nonblank line appears in the homepage banner. The rest appear in League updates.</p>
-        <label>Event title <input id="hubEventTitle" maxlength="120" /></label>
-        <label>Event time <input id="hubEventTime" type="datetime-local" /></label>
+        <div class="hub-fields">
+          <label>Event title <input id="hubEventTitle" maxlength="120" /></label>
+          <label>Event time <input id="hubEventTime" type="datetime-local" /></label>
+        </div>
+        <div class="hub-override">
+          <label>One-time advance (Eastern time) <input id="hubOverride" type="datetime-local" aria-describedby="overrideHint" /></label>
+          <button class="button secondary" type="button" id="clearOverride">Use regular schedule</button>
+        </div>
+        <p class="helper-text" id="overrideHint">Optional. Changes the next advance only. Publish to apply or clear it.</p>
         <button id="hubSaveBtn" class="button primary">Publish dashboard</button>
         <p id="hubSaveStatus" role="status"></p>
+        <section class="weekly-discord" aria-labelledby="advancePostTitle">
+          <h3 id="advancePostTitle">Discord advance post</h3>
+          <p class="helper-text">Uses the published dashboard. Preview before sending to the <a href="https://discord.com/channels/715769614730133575/1406395767564009614" target="_blank" rel="noopener noreferrer">weekly channel ↗</a>. No mentions.</p>
+          <button class="button secondary" type="button" id="previewAdvance">Preview Discord post</button>
+          <div id="advancePreview" hidden>
+            <div class="weekly-card">
+              <div><img src="assets/league/crest.webp" alt="" width="28" height="28" /> FLOCKVILLE &nbsp; • &nbsp; LEAGUE ADVANCE</div>
+              <h4 id="advancePostHeading"></h4>
+              <p id="advancePostText"></p>
+              <div id="advancePostLinks"></div>
+            </div>
+            <button id="sendAdvance" type="button" class="button primary">Post to Discord</button>
+            <button id="copyAdvance" type="button" class="button secondary">Copy post</button>
+          </div>
+          <p id="advancePostStatus" role="status"></p>
+        </section>
       </details>
     </section>
 
@@ -932,7 +990,7 @@
 
   <script src="navigation.js?v=nav2"></script>
   <script src="supabase-config.js"></script>
-  <script src="supabase-history.js?v=turns1"></script>
+  <script src="supabase-history.js?v=weekly1"></script>
   <script src="lottery-order.js"></script>
   <script src="lottery-trades.js"></script>
   <script src="lottery-history.js"></script>
@@ -944,8 +1002,9 @@
   <script src="league-rules.js"></script>
   <script src="app.js?v=night1"></script>
   <script src="league-guide.js"></script>
-  <script src="advance-clock.js?v=home1"></script>
-  <script src="league-hub.js?v=night1"></script>
+  <script src="advance-clock.js?v=weekly1"></script>
+  <script src="game-day.js?v=weekly1"></script>
+  <script src="league-hub.js?v=weekly1"></script>
   <script src="history-browser.js"></script>
   <script src="team-selection.js"></script>
   <script src="selection-view.js?v=turns2"></script>

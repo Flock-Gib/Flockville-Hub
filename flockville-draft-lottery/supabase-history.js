@@ -311,9 +311,20 @@
     }
 
     async function loadDashboard() {
-      const rows = await request("/rest/v1/flockville_dashboard?select=season_year,announcements,event_title,event_at&id=eq.1", { anonymous: true });
+      const rows = await request("/rest/v1/flockville_dashboard?select=season_year,announcements,event_title,event_at,week_label,advance_override_at,advance_replaces_at,updated_at&id=eq.1", { anonymous: true });
       if (!Array.isArray(rows)) throw new Error("Supabase returned an invalid dashboard.");
       return rows[0] || null;
+    }
+
+    async function loadHomeActivity() {
+      const rows = await request("/rest/v1/flockville_home_activity?select=updated_at,selection_live,lottery_live", {anonymous:true});
+      return rows?.[0] || null;
+    }
+
+    async function weeklyPost(preview) {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      const body = preview ? {action:"post",version:preview.version,deadline:preview.deadline} : {action:"preview"};
+      return request("/functions/v1/flockville-announce/advance", {method:"POST",body,timeout:40000});
     }
 
     async function saveDashboard(dashboard) {
@@ -323,7 +334,7 @@
         body: { id: 1, ...dashboard },
       });
       if (!Array.isArray(rows) || !rows[0] || Object.entries(dashboard).some(([key, value]) =>
-        key === "event_at" && value ? Date.parse(rows[0][key]) !== Date.parse(value) : rows[0][key] !== value)) {
+        ["event_at","advance_override_at","advance_replaces_at"].includes(key) && value ? Date.parse(rows[0][key]) !== Date.parse(value) : rows[0][key] !== value)) {
         throw new Error("Supabase did not confirm the dashboard update.");
       }
       return rows[0];
@@ -410,7 +421,7 @@
       isAuthenticated: () => Boolean(session?.access_token),
       isConfigured: () => Boolean(url && anonKey),
       loadHistory,
-      loadDashboard,
+      loadDashboard, loadHomeActivity, weeklyPost,
       loadTeamOrder, loadSelection, saveSelection, discordRoster, loadAnnouncement, announceSelection, manageTurns,
       saveDashboard,
       loadBroadcast,

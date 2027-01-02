@@ -1,6 +1,8 @@
 import { CHANNEL, DeliveryError, checkChannel, discord, snowflake } from "./channel.mjs";
 import { BOARD, card, count, hubButton, manualName, ranked, row } from "../_shared/selection-cards.mjs";
 
+import { handleAdvance } from "./advance.mjs";
+
 const slot = "/flockville_selection_announcement?id=eq.1";
 const headers = {
   "Access-Control-Allow-Origin":"*",
@@ -73,10 +75,10 @@ async function post(job, token, request, notify) {
 }
 
 function database(env, auth, request) {
-  return async (path, body, service = false) => {
+  return async (path, body, service = false, method) => {
     if (service && !env.service) throw new DeliveryError("Check the announcement service settings.");
     const response = await request(env.url + "/rest/v1" + path, {
-      method:service ? "PATCH" : body ? "POST" : "GET",
+      method:method || (service ? "PATCH" : body ? "POST" : "GET"),
       headers:{
         apikey:service ? env.service : env.key,
         Authorization:service ? "Bearer " + env.service : auth,
@@ -138,6 +140,9 @@ export async function handleAnnouncement(req, env, request=fetch) {
   const auth = req.headers.get("authorization");
   if (!auth?.startsWith("Bearer ")) return reply(401,{message:"Sign in again."});
   const input = await req.json().catch(()=>null);
+  if (new URL(req.url).pathname.endsWith("/advance")) {
+    return handleAdvance(input, database(env,auth,request), env.token, request, reply);
+  }
   const action = input?.action;
   const revision = input?.revision;
   if (!["check","publish","withdraw","reset","retry"].includes(action) ||

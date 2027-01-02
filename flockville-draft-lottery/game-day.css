@@ -1,0 +1,90 @@
+/* Keep the original hero, stat strip and Discord grid intact. */
+#game-day { scroll-margin-top: 100px; }
+#homeWeek, #specialAdvance { color: #ffda8a; font-weight: 650; line-height: 1.35; }
+#homeWeek { font-size: .84rem; }
+#specialAdvance { font-size: .88rem; margin: 10px 0; }
+#homeHappening { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+#homeHappening a {
+  flex: 1 1 20rem; display: flex; flex-wrap: wrap; gap: 5px 14px; align-items: center;
+  border: 1px solid #9f804c; padding: 13px 18px; background: linear-gradient(105deg,#36253d,#241a2d);
+  color: #ffdb91; text-decoration: none; font-size: .91rem; font-weight: 650; border-radius: 11px;
+}
+#homeHappening strong { color: white; margin-right: auto; }
+#homeHappening strong::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 11px;
+  border-radius: 50%; background: #ffcd64; box-shadow: 0 0 10px #ffcd6480;
+}
+.tools-list .live-tool, #homeHappening a:hover { border-color: #f6cd77; }
+.game-links { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.game-links a {
+  display: flex; justify-content: center; align-items: center; gap: 9px; min-height: 56px;
+  text-decoration: none; border-radius: 10px; padding: 10px 6px;
+  font-size: clamp(.84rem,1.13vw,.98rem); font-weight: 650; color: #faf6ff;
+  background: linear-gradient(112deg,#31224b,#231a36); border: 1px solid #574071;
+}
+.game-links a:hover, .game-links a:focus-visible { border-color: #e7c477; background: #362659; }
+.game-links .icon { color: #f9d17e; width: 21px; height: 21px; flex-shrink: 0; }
+.tools-title { display: flex; align-items: center; gap: 14px; margin: 18px 0 10px; }
+.tools-title .hub-heading { flex: 1; margin: 0; }
+.neon-link, .home-install button, .weekly-discord a {
+  color: var(--accent-light); display: inline-flex; align-items: center; gap: 6px;
+  font: 650 .89rem/1.4 "Inter",sans-serif; text-transform: none; text-decoration: none;
+}
+.neon-link { min-height: 38px; }
+.home-install {
+  display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center;
+  padding: 14px 19px; background: linear-gradient(120deg,#271b3f,#16131f);
+  border: 1px solid var(--line); border-radius: 11px; margin-top: 14px;
+}
+.home-install img { height: 48px; width: 48px; border-radius: 12px; border: 1px solid #80619d; }
+.home-install strong { display: block; font-size: 1rem; }
+.home-install button {
+  background: none; border: 0; margin: 0; min-height: 34px; padding: 5px 0 0; letter-spacing: normal;
+}
+.home-install button:hover,.neon-link:hover,.weekly-discord a:hover { color: white; text-decoration: underline; }
+.neon-link .icon,.home-install .icon { height: 17px; width: 17px; }
+#installHelp { grid-column: 1/-1; color: #ded5ec; margin: 0; font-size: .88rem; line-height: 1.5; }
+.hub-fields,.hub-override { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin: 14px 0; }
+.hub-fields label,.hub-override label { display: grid; min-width: 0; gap: 6px; }
+.hub-fields input,.hub-override input { min-width: 0; max-width: 100%; }
+.hub-override { align-items: end; }
+.hub-override button { justify-self: start; }
+.weekly-discord { margin: 17px 0 0; padding: 18px 0 0; border-top: 1px solid var(--line); }
+.weekly-discord h3 { margin: 0; }
+.weekly-discord .helper-text { margin: 7px 0 14px; }
+.weekly-card {
+  margin: 14px 0; padding: 16px; max-width: 560px; border-radius: 6px;
+  border-left: 4px solid #f5c971; background: #212129; overflow-wrap: anywhere;
+}
+.weekly-card > div:first-child { display: flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 750; }
+.weekly-card img { border-radius: 50%; }
+.weekly-card h4 { margin: 12px 0 6px; font-size: 1.12rem; }
+.weekly-card p { white-space: pre-line; line-height: 1.45; font-size: .95rem; margin: 6px 0 12px; }
+#advancePostLinks { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+#advancePostLinks a { color: #a4d3ff; }
+#advancePostStatus:empty { display:none; }
+#advancePostStatus { color: var(--accent-light); margin: 12px 0 2px; }
+#advancePreview button { margin: 2px 0; }
+@media (min-width:851px) and (max-width:1030px) {
+  .game-links a { flex-direction: column; gap: 6px; font-size: .78rem; }
+}
+@media (max-width:850px) {
+  .game-links { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .game-links a { min-height: 49px; }
+  .home-install button { min-height: 44px; }
+}
+@media (max-width:680px) {
+  .hub-fields,.hub-override { grid-template-columns: minmax(0,1fr); }
+  .neon-link { min-height: 44px; }
+  .tools-title { margin: 14px 0 9px; }
+  .tools-list { gap: 8px; }
+  .tools-list a { padding-block: 9px; }
+  #homeHappening a { font-size: .85rem; }
+  #homeWeek { font-size: .75rem; }
+}
+@media (max-width:380px) {
+  .game-links a { gap: 6px; font-size: .79rem; }
+  .tools-title { gap: 6px; }
+  .tools-title .hub-heading { font-size: 1.55rem; }
+  .tools-title .hub-heading::after { display: none; }
+}

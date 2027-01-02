@@ -38,3 +38,23 @@ test("remaining hours include full days and never round down early", () => {
   assert.deepEqual(remaining(0), [0, 0, 0]);
   assert.deepEqual(remaining(-1000), [0, 0, 0]);
 });
+
+const { deadlineFor, parseEastern, easternInput } = require("./advance-clock.js");
+test("an early advance replaces its old slot and a delayed advance spans regular deadlines", () => {
+  const early = {advance_override_at:"2027-01-08T21:15:00Z",advance_replaces_at:"2027-01-09T03:00:00Z"};
+  assert.equal(deadlineFor(Date.parse("2027-01-08T20:00Z"),early).label,"Fri, Jan 8 · 4:15 PM ET");
+  assert.equal(deadlineFor(Date.parse(early.advance_override_at),early).at,Date.parse("2027-01-12T03:00Z"));
+  assert.equal(deadlineFor(Date.parse("2027-01-09T02:00Z"),early).day,"Mon");
+  const late = {...early,advance_override_at:"2027-01-12T19:30:00Z"};
+  assert.equal(deadlineFor(Date.parse("2027-01-12T07:00Z"),late).at,Date.parse(late.advance_override_at));
+  assert.equal(deadlineFor(Date.parse(late.advance_override_at),late).day,"Wed");
+  assert.equal(deadlineFor(Date.parse("2027-01-08T22:00Z"),null).day,"Fri");
+});
+test("the commissioner input reads New York time and rejects missing and ambiguous DST minutes",()=>{
+  for(const [text,utc] of [["2027-01-03T00:00","2027-01-03T05:00Z"],["2027-07-04T19:15","2027-07-04T23:15Z"]]){
+    assert.equal(parseEastern(text),Date.parse(utc));
+    assert.equal(easternInput(Date.parse(utc)),text);
+  }
+  for(const invalid of ["2027-03-14T02:30","2027-11-07T01:30","2027-02-30T12:45","bad"])
+    assert.throws(()=>parseEastern(invalid), /Eastern/);
+});
