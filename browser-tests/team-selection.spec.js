@@ -12,7 +12,7 @@ function league(admin=true) {
       const ok=json=>route.fulfill({status:200,json});
       if(path.includes("/auth/"))return ok({id:"test",email:"test@example.com"});
       if(path.endsWith("/is_flockville_admin"))return ok(admin);
-      if(path.endsWith("/flockville_team_order"))return ok([{names:data.names,published_at:"2026-12-30T12:00:00Z"}]);
+      if(path.endsWith("/flockville_team_order"))return ok([{names:data.names,turns:data.status.turn_state?.shared?data.status.turn_state:null,published_at:"2026-12-30T12:00:00Z"}]);
       if(path.endsWith("/flockville_team_selection")){
         data.privateReads++;
         expect(req.headers().authorization).toBe("Bearer access");
@@ -22,6 +22,16 @@ function league(admin=true) {
         expect(req.headers().authorization).toBe("Bearer access");
         expect(admin).toBe(true);
         return ok([data.status]);
+      }
+      if(path.endsWith("/flockville-turns/admin")){
+        expect(admin).toBe(true);
+        expect(req.headers().authorization).toBe("Bearer access");
+        expect(input.revision).toBe(data.revision);
+        data.turnAction=input;
+        if(input.action==="setup")return ok({ready:true});
+        if(input.action==="retry")data.status.turn_delivered=data.revision;
+        else data.advance(input.action,input.team);
+        return ok({revision:data.revision});
       }
       if(path.endsWith("/flockville-announce")){
         expect(admin).toBe(true);
@@ -35,6 +45,7 @@ function league(admin=true) {
           expect(input.revision).toBe(data.revision);
           data.names=input.action==="publish"?S.publicNames(data.board):[];
           if(input.action==="reset")data.board=S.empty();
+          data.status.turn_state=null;
           data.status.version=++data.revision;
         }
         if(data.failAnnouncement)return ok({revision:data.revision,warning:"Check channel permissions."});
@@ -279,4 +290,85 @@ test("cancelling publication leaves the draw private",async({page})=>{
   await expect(page.locator(".sel-strip")).toContainText("Unpublished");
   expect(data.announcements).toEqual([]);
   expect(data.names).toEqual([]);
+});
+
+
+function readyBoard(){
+  const data=league();
+  const source={guild:"715769614730133575",role:"1141436046073155595"};
+  const members=["Morgan","Jay","Casey","Reserved"].map((name,i)=>({name,id:"11111111111111111"+i}));
+  const b=S.change(S.empty(),"sync",null,{source,members});
+  b.members[3].team="NYG";
+  b.held=["DAL"];
+  b.order=b.members.slice(0,3).map(m=>m.id);
+  b.members[1].limit=10;
+  data.board=S.validate(b);
+  data.names=S.publicNames(b);
+  data.revision=3;
+  data.status={message_id:"111111111111111111",version:3,delivered:3,turn_delivered:0};
+  data.advance=(action,code)=>{
+    if(code)data.board=S.change(data.board,"team",S.summary(data.board).pending[0].id,code);
+    const teams=S.summary(data.board).active.map(m=>m.team||null);
+    const next=teams.indexOf(null)+1;
+    const shared=data.status.turn_state?.shared??(action==="start");
+    data.status.turn_state={revision:++data.revision,state:!next?"complete":action==="pause"?"paused":"live",next:next||null,teams,shared};
+    data.status.turn_delivered=data.revision;
+  };
+  return data;
+}
+test("the public board follows Discord picks and the commissioner can pause, resume or record a turn",async({page})=>{
+  test.setTimeout(45000);
+  const data=readyBoard(),action=name=>page.locator('[data-do="'+name+'"]');
+  await manage(page,data);
+  await expect(action("begin")).toBeVisible();
+  await action("begin").click();
+  await expect(action("pause")).toBeVisible();
+  expect(data.turnAction).toEqual({action:"start",revision:3});
+  await expect(page.getByLabel("Team for Morgan")).toBeDisabled();
+  await expect(page.locator("#selOnBehalf option[value=NYG],#selOnBehalf option[value=DAL]")).toHaveCount(0);
+  await fits(page);
+  await action("pause").click();await expect(action("resume")).toBeVisible();
+  await expect(page.locator("#selOnBehalf")).toHaveCount(0);
+  await action("resume").click();await expect(action("pause")).toBeVisible();
+  data.advance("claim","BAL");
+  await expect(page.locator(".sel-running strong")).toHaveText("Jay",{timeout:11000});
+  await expect(page.getByLabel("Team for Morgan")).toHaveValue("BAL");
+  await expect(page.locator("#selOnBehalf option[value=BAL]")).toHaveCount(0);
+  await page.locator(".sel-running summary").click();
+  await page.locator("#selOnBehalf").selectOption("CHI");
+  await action("record").click();
+  await expect(page.locator(".sel-running strong")).toHaveText("Casey");
+  expect(data.turnAction).toEqual({action:"record",team:"CHI",revision:7});
+  await page.locator("#selManage").click();
+  await expect(page.locator("#selPublic .sel-current")).toContainText("Casey");
+  await expect(page.locator("#selNames li small")).toHaveText(["Baltimore Ravens","Chicago Bears","On the clock"]);
+  await expect(page.locator("#selNames")).not.toContainText(/Reserved|Dallas|Giants|Top 10/);
+  await expect(page.locator("#selNames img")).toHaveCount(2);
+  await fits(page);
+  const reads=data.privateReads;
+  data.advance("claim","BUF");
+  await expect(page.locator("#selNames .sel-clock")).toContainText("Selection complete",{timeout:11000});
+  await expect(page.locator("#selNames li small")).toHaveText(["Baltimore Ravens","Chicago Bears","Buffalo Bills"]);
+  expect(data.privateReads).toBe(reads);
+  await expect(page.locator("#selPrivate")).toBeEmpty();
+  await fits(page);
+});
+test("private sessions keep the public Hub names-only, retry does not repeat a pick, and unpublishing allows edits",async({page})=>{
+  const data=readyBoard(),action=name=>page.locator('[data-do="'+name+'"]');
+  await manage(page,data);
+  await page.locator("#selShareTeams").uncheck();await action("begin").click();
+  await expect(action("pause")).toBeVisible();
+  expect(data.turnAction.action).toBe("start_private");
+  data.advance("claim","GB");data.status.turn_delivered--;
+  await page.locator("#selRefresh").click();await expect(action("retryTurn")).toBeVisible();
+  await action("retryTurn").click();await expect(action("retryTurn")).toHaveCount(0);
+  expect(data.revision).toBe(5);
+  await page.locator("#selManage").click();
+  await expect(page.locator("#selNames li b")).toHaveText(data.names);
+  await expect(page.locator("#selNames")).not.toContainText(/Green Bay|clock|Reserved/);
+  await page.locator("#selManage").click();
+  await action("withdraw").click();
+  await expect(action("reopen")).toBeVisible();
+  await expect(page.getByLabel("Team for Morgan")).toHaveValue("GB");
+  await expect(page.getByLabel("Team for Morgan")).toBeEnabled();
 });

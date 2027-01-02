@@ -346,7 +346,7 @@
     }
 
     async function loadTeamOrder() {
-      const rows = await request("/rest/v1/flockville_team_order?id=eq.1&select=names,published_at", {anonymous:true});
+      const rows = await request("/rest/v1/flockville_team_order?id=eq.1&select=names,published_at,turns", {anonymous:true});
       const order = rows?.[0];
       if (!Array.isArray(order?.names) || order.names.length > 32 || order.names.some(name => typeof name !== "string")) {
         throw new Error("The published selection order could not be loaded.");
@@ -363,14 +363,21 @@
 
     async function loadAnnouncement() {
       if (!session?.access_token) throw new Error("Sign in as a commissioner.");
-      const rows = await request("/rest/v1/flockville_selection_announcement?id=eq.1&select=version,delivered,message_id");
+      const rows = await request("/rest/v1/flockville_selection_announcement?id=eq.1&select=version,delivered,message_id,turn_state,turn_delivered");
       return rows?.[0] || null;
     }
 
-    async function announceSelection(action, revision) {
+    async function announceSelection(action, revision, notify=false) {
       if (!session?.access_token) throw new Error("Sign in as a commissioner.");
       return request("/functions/v1/flockville-announce", {
-        method:"POST", body:{action,revision}, timeout:40000,
+        method:"POST", body:{action,revision,...(notify?{notify:true}:{})}, timeout:40000,
+      });
+    }
+
+    async function manageTurns(action, revision, team) {
+      if (!session?.access_token) throw new Error("Sign in as a commissioner.");
+      return request("/functions/v1/flockville-turns/admin", {
+        method:"POST", body:{action,revision,team}, timeout:45000,
       });
     }
 
@@ -404,7 +411,7 @@
       isConfigured: () => Boolean(url && anonKey),
       loadHistory,
       loadDashboard,
-      loadTeamOrder, loadSelection, saveSelection, discordRoster, loadAnnouncement, announceSelection,
+      loadTeamOrder, loadSelection, saveSelection, discordRoster, loadAnnouncement, announceSelection, manageTurns,
       saveDashboard,
       loadBroadcast,
       publishBroadcast,

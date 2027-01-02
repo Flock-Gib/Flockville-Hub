@@ -1,4 +1,4 @@
-name: Verify published draft-night files
+name: Verify the published Flockville selection board
 on:
   push:
     branches: ['verify/draft-night-a992cd8']
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify the public HTML and draft-night assets against the reviewed version
+      - name: Check the selection page, public board read and turn endpoint without sending messages
         working-directory: flockville-draft-lottery
         run: |
           node <<'JS'
@@ -28,30 +28,33 @@ jobs:
             if (!result.ok) throw Error("HTTP "+result.status+" on "+file);
             if (file === "index.html") {
               const html=await result.text();
-              if (!html.includes('lottery-show.css?v=2') || !html.includes('lottery-stage-3d.js?v=night2') ||
-                  html.split('src="assets/league/draft-machine.webp"').length !== 3) throw Error("Awaiting the new draw and Watch live screens");
+              if (!["selection-view.js?v=turns1", "supabase-history.js?v=turns1","selection.css?v=turns1"].every(src=>html.includes(src))) throw Error("Awaiting published selection page");
             } else if (!fs.readFileSync(file).equals(Buffer.from(await result.arrayBuffer()))) {
               throw Error("Version mismatch on "+file);
             }
           }
           (async()=>{
-            const files = ["?page=live", "?page=lottery", "assets/league/draft-machine.webp",
-              "lottery-show.js?v=1", "lottery-show.css?v=2", "lottery-stage-3d.js?v=night2",
-              "app.js?v=night1", "league-hub.js?v=night1", "assets/team-logos/manifest.json", "assets/league/draft-studio.jpg",
+            const files = ["?page=selection","selection-view.js?v=turns1","selection.css?v=turns1",
+              "supabase-history.js?v=turns1","team-selection.js","lottery-stage-3d.js?v=night2","assets/league/draft-machine.webp",
               ...Object.values(require("./assets/team-logos/manifest.json").logos)];
+            require("./supabase-config.js");
+            const {url,anonKey}=globalThis.FLOCKVILLE_SUPABASE_CONFIG;
+            const endpoint=url+"/functions/v1/flockville-turns";
             for(let attempt=0;attempt<12;attempt++){
               try {
                 for(let i=0;i<files.length;i+=4)await Promise.all(files.slice(i,i+4).map(check));
-                console.log("Confirmed",files.length,"published files including both standby screens, the new machine, and all 32 mascot images.");
+                const board=await fetch(url+"/rest/v1/flockville_team_order?id=eq.1&select=names,published_at,turns",{
+                  headers:{apikey:anonKey},signal:AbortSignal.timeout(10000)});
+                if(!board.ok || !Array.isArray((await board.json())[0]?.names))throw Error("Could not load public board");
+                const cors=await fetch(endpoint+"/admin",{method:"OPTIONS",signal:AbortSignal.timeout(10000)});
+                if(!cors.ok || !cors.headers.get("access-control-allow-origin"))throw Error("Admin preflight failed "+cors.status);
+                const unsigned=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
+                  body:JSON.stringify({type:1}),signal:AbortSignal.timeout(8000)});
+                if(unsigned.status!==401)throw Error("Unexpected unsigned PING status "+unsigned.status);
+                console.log("Confirmed",files.length,"files, public board read, admin preflight and signed-only interaction handler.");
                 return;
               } catch(e){
                 console.log(e.message, e.cause?.code || "");
-                if(attempt===3 || attempt===11) {
-                  try {
-                    const alt=await fetch("https://madden-draft-lotter.onrender.com/?page=live",{signal:AbortSignal.timeout(10000)});
-                    console.log("Render public page",alt.status,"new machine present",(await alt.text()).includes("assets/league/draft-machine.webp"));
-                  } catch (err) { console.log("Render public page",err.message,err.cause?.code || ""); }
-                }
                 if(attempt===11)throw e;
                 await new Promise(resolve=>setTimeout(resolve,12000));
               }
