@@ -72,15 +72,28 @@ for (const mode of ["normal", "fast", "skip", "reduced"]) {
   });
 }
 
-test("3D load failure falls back to 2D without changing the saved order", async ({ page }) => {
-  await page.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+test("the ready frame stays until 3D loads and returns after a fallback draw", async ({ page }) => {
+  let finishLoad;
+  const pending = new Promise(resolve => { finishLoad = resolve; });
+  await page.route("**/three.min.js", async (route) => {
+    await pending;
+    await route.abort();
+  });
+  const poster = page.locator("#drawStudio .night-poster");
+  await expect(poster).toBeVisible();
   const expected = await page.evaluate(() => runLotteryCalculation(createSeededRandom(state.seedText)));
   await page.locator("#startLotteryBtn").click();
+  await expect(page.locator(".lottery-3d")).toHaveAttribute("data-starting", "");
+  await expect(poster).toBeVisible();
+  await expect(page.locator(".machine-orb")).toBeHidden();
+  finishLoad();
   await expect(page.locator("#machineText")).toContainText("Mixing", { timeout: 10_000 });
+  await expect(poster).toBeHidden();
   await expect(page.locator(".machine-orb")).toBeVisible();
   await expect(page.locator(".lottery-3d")).toBeHidden();
   await page.locator("#skipAnimationBtn").click();
   await expect(page.locator("#statusText")).toContainText("complete");
+  await expect(poster).toBeVisible();
   const saved = await page.evaluate(() => ({
     results: state.results,
     writes: window.historyWrites,

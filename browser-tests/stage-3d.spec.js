@@ -50,6 +50,7 @@ async function waitForStage(page) {
   await page.waitForFunction(() => activeLotteryStage3d?.debug?.rendering === true, null, { timeout: 30_000 });
   await expect(page.locator(".lottery-stage")).toHaveClass(/has-3d/);
   await expect(page.locator(".lottery-3d")).toBeVisible();
+  await expect(page.locator("#drawStudio .night-poster")).toBeHidden();
 }
 
 async function expectSavedOnce(page, expected) {
@@ -65,7 +66,7 @@ async function expectSavedOnce(page, expected) {
   expect(saved.active).toBeNull();
   expect(saved.stage).toBeNull();
   await expect(page.locator("#startLotteryBtn")).toBeEnabled();
-  await expect(page.locator(".machine-illustration")).toBeVisible();
+  await expect(page.locator("#drawStudio .night-poster")).toBeVisible();
   await expect(page.locator(".lottery-3d")).toBeHidden();
 }
 
@@ -236,8 +237,13 @@ test("Watch live preview uses a neutral globe, tracks the hero and tears down wi
     window.createLotteryStage3d = async (...args) => (window.testScene = await open(...args));
   });
   await page.locator('a[href="?page=live"]').first().evaluate((link) => link.click());
+  const poster = page.locator("#watchStudio .night-poster");
+  await expect(poster).toBeVisible();
+  await poster.evaluate(image => image.decode());
   await page.locator("#livePreview").click();
   await page.waitForFunction(() => window.testScene?.debug.rendering);
+  await expect(page.locator("#watchCanvas")).toBeVisible();
+  await expect(poster).toBeHidden();
   expect(await page.evaluate(() => testScene.debug.ballCount)).toBe(12);
   await page.waitForFunction(() => window.testScene.debug.heroTeam === "Cleveland Browns");
   await page.waitForFunction(() => window.testScene.debug.cameraFocus > .95);
@@ -246,5 +252,6 @@ test("Watch live preview uses a neutral globe, tracks the hero and tears down wi
   await expect(page.locator("#watchBadge img")).toHaveAttribute("src", /cle\.png$/);
   await page.locator("#livePreview").click();
   await expect(page.locator("#watchCanvas")).toBeHidden();
+  await expect(poster).toBeVisible();
   expect(await page.evaluate(() => [testScene.debug.rendering, historyWrites])).toEqual([false, 0]);
 });

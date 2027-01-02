@@ -357,7 +357,7 @@ test("tie-break indicators explain imported equal records", async ({ page }, tes
 test("CPU-locked setup controls and result/history labels work on desktop and mobile", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await demo(page);
-  await expect(page.locator(".machine-illustration")).toBeVisible();
+  await expect(page.locator("#drawStudio .night-poster")).toBeVisible();
   await page.evaluate(() => { window.createLotteryStage3d = undefined; });
   const team = testInfo.project.name === "mobile"
     ? page.locator("#mobileTeamList > *").first()
@@ -385,7 +385,7 @@ test("CPU-locked setup controls and result/history labels work on desktop and mo
   await expect(firstResult).toContainText("CPU / locked");
   await expect(firstResult).toContainText("Pick owned by Baltimore Ravens");
   await expect(firstResult).toContainText("Pre-lottery slot: #1");
-  await expect(page.locator(".machine-illustration")).toBeVisible();
+  await expect(page.locator("#drawStudio .night-poster")).toBeVisible();
   await expect(page.locator(".lottery-3d")).toBeHidden();
   await expect(page.locator("#historyDetail")).toContainText("CPU / locked");
 
