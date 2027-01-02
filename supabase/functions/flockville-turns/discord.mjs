@@ -1,7 +1,8 @@
+import { ASSETS, BOARD, GOLD, PURPLE, card, count, hubButton, linkButton, manualName, number, ranked, row } from "../_shared/selection-cards.mjs";
+
 // All Discord targets and the application identity are deployment settings.
 export const APP="1588009615986000064", GUILD="715769614730133575", CHANNEL="1389327755115495525";
 export const ROLE="1141436046073155595", API="https://discord.com/api/v10";
-const BOARD="https://flockvillecfm.app/?page=selection";
 const PATH="/channels/"+CHANNEL+"/messages";
 export const snowflake=id=>typeof id==="string" && /^[1-9]\d{14,20}$/.test(id);
 export class Problem extends Error {}
@@ -39,12 +40,15 @@ const teamNames = {
   "TEN": "Tennessee Titans",
   "WAS": "Washington Commanders"
 };
-const afc = new Set("BAL BUF CIN CLE DEN HOU IND JAX KC LAC LV MIA NE NYJ PIT TEN".split(" "));
+const division = Object.fromEntries(Object.entries({
+  "AFC East":"BUF MIA NE NYJ", "AFC North":"BAL CIN CLE PIT",
+  "AFC South":"HOU IND JAX TEN", "AFC West":"DEN KC LAC LV",
+  "NFC East":"DAL NYG PHI WAS", "NFC North":"CHI DET GB MIN",
+  "NFC South":"ATL CAR NO TB", "NFC West":"ARI LAR SF SEA",
+}).flatMap(([name,codes])=>codes.split(" ").map(code=>[code,name])));
 const noMentions={parse:[]};
-const row=(...components)=>({type:1,components});
 const button=(label,id,style=1)=>({type:2,style,label,custom_id:id});
 const tag=(kind,v,team="")=>"fv:"+kind+":"+v+(team?":"+team:"");
-const safe=s=>s.normalize("NFKC").replace(/[^\p{L}\p{N} .'-]/gu,"").trim().slice(0,48)||"Unlinked member";
 
 async function discord(env,path,method="GET",payload) {
   if(!env.token)throw new Problem("The league bot token needs to be configured.");
@@ -79,44 +83,79 @@ export async function connect(env) {
     throw new Problem("Discord could not verify the interactions URL. In General Information, set Interactions Endpoint URL to "+endpoint+" and try again.");
 }
 
+// Only a known league code can select a thumbnail. Names and divisions stay
+// readable even if a member has disabled image loading in Discord.
+function teamCard(code, {detail, ...options}) {
+  return card({
+    title:teamNames[code],
+    thumbnail:{url:ASSETS + "team-logos/" + code.toLowerCase() + ".png"},
+    footer:division[code] + "  •  " + detail,
+    ...options,
+  });
+}
+const pickLabel = n => "PICK " + number(n);
+
 export function menu(rev,info) {
-  const lists=[true,false].map(isAfc=>{
-    const options=Object.entries(teamNames).filter(([code])=>afc.has(code)===isAfc && info.available.includes(code))
-      .map(([value,label])=>({value,label}));
-    const conference=isAfc?"AFC":"NFC";
+  const lists=["AFC","NFC"].map(conference=>{
+    const options=Object.entries(teamNames)
+      .filter(([code])=>division[code].startsWith(conference) && info.available.includes(code))
+      .map(([value,label])=>({value,label,description:division[value]}));
     return options.length?row({type:3,custom_id:tag("team",rev,conference),
       placeholder:conference+" · "+options.length+" available",min_values:1,max_values:1,options}):null;
   }).filter(Boolean);
-  return {content:"**Pick #"+info.pick+"** · Choose an available team. You’ll confirm it before it locks.",components:lists};
+  return {embeds:[card({
+    label:pickLabel(info.pick), title:"Choose your team",
+    description:"Select a team below. You’ll review your pick before it goes public.",
+    footer:count(info.available.length,"team")+" available",
+  })],components:lists};
 }
 export function confirmation(rev,info,code) {
   if(!Object.hasOwn(teamNames,code)||!info.available.includes(code))throw new Problem("That team is no longer available. Reopen the current pick.");
-  return {content:"Lock in the **"+teamNames[code]+"** for pick #"+info.pick+"?",
-    components:[row(button("Confirm "+code,tag("lock",rev,code),3),button("Change team",tag("change",rev),2))]};
+  return {embeds:[teamCard(code,{
+    label:pickLabel(info.pick), detail:"Confirm your pick",
+    description:"Ready to lock it in? Your pick is final once you confirm.",
+  })],components:[row(button("Confirm "+code,tag("lock",rev,code),3),button("Change team",tag("change",rev),2))]};
 }
-export function receipt(code) {return "You selected the **"+teamNames[code]+"**. Your pick is locked.";}
-const coach = entry => snowflake(entry.discord_id) ? "<@"+entry.discord_id+">" : safe(entry.name);
+export function receipt(code) {
+  return {embeds:[teamCard(code,{
+    label:"PICK LOCKED",color:GOLD,detail:"Madden 27",
+    description:"Your pick is official. Welcome to the "+teamNames[code].split(" ").at(-1)+"!",
+  })]};
+}
+export function notice(content) {
+  return {embeds:[card({label:"TEAM SELECTION", title:"Pick update", description:content})]};
+}
+const coach = entry => snowflake(entry.discord_id) ? "<@"+entry.discord_id+">" : manualName(entry.name);
 
-// Confirmed turns fill in order. A previously assigned slot is private and
-// can follow the last confirmed pick, including at the end of the draw.
-function latestPick(entries,turns) {
+// Filled private slots can occur anywhere, even after the final public pick.
+function spotlight(entries,turns) {
   const i=turns.teams.findLastIndex(code=>Object.hasOwn(teamNames,code));
-  if(i<0)return "";
-  return "**Pick #"+(i+1)+"**  ·  "+coach(entries[i])+" selected the **"+teamNames[turns.teams[i]]+"**.\n";
+  const complete=turns.state==="complete";
+  const remaining=turns.teams.filter(team=>!team).length;
+  if(i<0) return card({
+    title:complete?"All teams assigned":"Team selection is live",
+    description:complete?"The final order is ready.":"Follow the order here. The bot will tag each coach in turn.",
+    banner:complete, color:complete?GOLD:PURPLE,footer:complete?"NO CHEESE. JUST BALL.":count(remaining,"pick")+" left",
+  });
+  return teamCard(turns.teams[i],{
+    label:pickLabel(i+1), color:GOLD, banner:complete,
+    description:"Selected by "+coach(entries[i]),
+    detail:complete?"Final pick":count(remaining,"pick")+" left",
+  });
 }
 function order({entries,turns}) {
   const live=turns.state==="live";
-  const list=entries.map((e,i)=>{
+  const description=ranked(entries.map((e,i)=>{
     const team=turns.teams[i];
-    const label=team==="SET"?"Assigned":team?teamNames[team] : live && i+1===turns.next?"**ON THE CLOCK**":"";
-    const member=coach(e);
-    return "**"+String(i+1).padStart(2,"0")+"**  "+member+(label?"  ·  "+label:"");
-  });
+    const label=team==="SET"?"Assigned":team?teamNames[team]:live && i+1===turns.next?"**ON THE CLOCK**":"";
+    return coach(e)+(label?"  ·  "+label:"");
+  }));
   const done=turns.teams.filter(Boolean).length;
-  const title=live?"Pick #"+turns.next+" on the clock":turns.state==="paused"?"Selection paused":"Selection complete";
-  return {content:"",embeds:[{color:live?0xf5c971:0xa781f2,author:{name:"FLOCKVILLE  •  TEAM SELECTION"},
-    title,url:BOARD,description:list.join("\n"),footer:{text:done+" of "+list.length+" teams assigned  •  Madden 27"}}],
-    components:[],allowed_mentions:noMentions};
+  const title=live?"Pick #"+turns.next+" on the clock":turns.state==="paused"?"Selection paused":"Final selection order";
+  return {content:"",embeds:[card({
+    color:live?GOLD:PURPLE, title, url:BOARD, description,
+    footer:done+" of "+entries.length+" teams assigned"+(turns.state==="complete"?"  •  NO CHEESE. JUST BALL.":""),
+  })], components:[row(hubButton())],allowed_mentions:noMentions};
 }
 export async function sendTurn(env,job) {
   const {message,entries,turns:t}=job;
@@ -130,17 +169,19 @@ export async function sendTurn(env,job) {
   const board=order(job);
   const published=await send(PATH+"/"+message,"PATCH",board) || await post(board,"fv-board-"+t.revision);
   const link="https://discord.com/channels/"+GUILD+"/"+CHANNEL+"/"+published.id;
-  const latest=latestPick(entries,t);
   if(t.state==="live"){
     const entry=entries[t.next-1];
     const id=entry.discord_id;
-    const target=snowflake(id)?"<@"+id+">, you’re on the clock.":"Commissioner, record the pick for **"+safe(entry.name)+"** on the Hub.";
-    const action=snowflake(id)?[button("Choose team",tag("open",t.revision))]:[];
-    await post({content:latest+"**Pick #"+t.next+" of "+entries.length+"**  ·  "+target,
-      components:[row(...action,{type:2,style:5,label:"Selection order",url:link})],
+    const target=snowflake(id)?"<@"+id+">, you’re on the clock.":"Commissioner, record the pick for **"+manualName(entry.name)+"** on the Hub.";
+    const action=snowflake(id)?button("Choose team",tag("open",t.revision)):hubButton();
+    // Only the current coach goes into notification content. The prior
+    // coach's mention renders on the team card without pinging them again.
+    await post({content:"**Pick #"+t.next+" of "+entries.length+"**  ·  "+target,
+      embeds:[spotlight(entries,t)],components:[row(action,linkButton("Selection order",link))],
       allowed_mentions:{parse:[],users:snowflake(id)?[id]:[]}},"fv-turn-"+t.revision);
   }else if(t.state==="complete"){
-    await post({content:latest+"**Team selection complete.** [View the final order]("+link+")",allowed_mentions:noMentions},"fv-done-"+t.revision);
+    await post({content:"**Team selection complete.**",embeds:[spotlight(entries,t)],
+      components:[row(linkButton("Final order",link),hubButton())],allowed_mentions:noMentions},"fv-done-"+t.revision);
   }
   return published.id;
 }
@@ -149,7 +190,7 @@ export async function replyPrivate(env,token,response) {
   // or Supabase credentials, and never log webhook URLs.
   const result=await env.fetch(API+"/webhooks/"+APP+"/"+encodeURIComponent(token)+"/messages/@original",{
     method:"PATCH",headers:{"Content-Type":"application/json"},redirect:"error",
-    body:JSON.stringify({components:[],...response,allowed_mentions:noMentions}),signal:AbortSignal.timeout(5000)
+    body:JSON.stringify({content:"",embeds:[],components:[],...response,allowed_mentions:noMentions}),signal:AbortSignal.timeout(5000)
   });
   if(!result.ok)throw new Error("Could not update the private interaction.");
 }

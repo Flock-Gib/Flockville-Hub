@@ -1,4 +1,4 @@
-name: Verify the published Flockville selection board
+name: Verify Flockville Discord artwork and selection endpoints
 on:
   push:
     branches: ['verify/draft-night-a992cd8']
@@ -36,6 +36,7 @@ jobs:
           (async()=>{
             const files = ["?page=selection","selection-view.js?v=turns2","selection.css?v=turns2",
               "supabase-history.js?v=turns1","team-selection.js","lottery-stage-3d.js?v=night2","assets/league/draft-machine.webp",
+              "assets/league/crest.webp","assets/league/wings.webp",
               ...Object.values(require("./assets/team-logos/manifest.json").logos)];
             require("./supabase-config.js");
             const {url,anonKey}=globalThis.FLOCKVILLE_SUPABASE_CONFIG;
@@ -48,10 +49,12 @@ jobs:
                 if(!board.ok || !Array.isArray((await board.json())[0]?.names))throw Error("Could not load public board");
                 const cors=await fetch(endpoint+"/admin",{method:"OPTIONS",signal:AbortSignal.timeout(10000)});
                 if(!cors.ok || !cors.headers.get("access-control-allow-origin"))throw Error("Admin preflight failed "+cors.status);
+                const announcement=await fetch(url+"/functions/v1/flockville-announce",{method:"OPTIONS",signal:AbortSignal.timeout(10000)});
+                if(!announcement.ok || !announcement.headers.get("access-control-allow-origin"))throw Error("Announcement preflight failed "+announcement.status);
                 const unsigned=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
                   body:JSON.stringify({type:1}),signal:AbortSignal.timeout(8000)});
                 if(unsigned.status!==401)throw Error("Unexpected unsigned PING status "+unsigned.status);
-                console.log("Confirmed",files.length,"files, public board read, admin preflight and signed-only interaction handler.");
+                console.log("Confirmed",files.length,"files including crest, banner and all 32 mascots, public board read, both function preflights and signed-only interaction handler.");
                 return;
               } catch(e){
                 console.log(e.message, e.cause?.code || "");

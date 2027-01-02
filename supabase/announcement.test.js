@@ -95,7 +95,12 @@ test("default publication and retries list linked coaches without notifying the 
   assert.equal((await d.run("retry",2,{notify:true})).code,400);
   const result=await d.run("publish");
   assert.equal(result.status.delivered,3);
-  assert.ok(d.writes[0].body.content.includes("<@"+id+">"));
+  const opening=d.writes[0].body;
+  assert.equal(opening.content,"");
+  assert.ok(opening.embeds[0].description.includes("<@"+id+">"));
+  assert.equal(opening.embeds[0].image.url,"https://flockvillecfm.app/assets/league/wings.webp");
+  assert.equal(opening.embeds[0].author.icon_url,"https://flockvillecfm.app/assets/league/crest.webp");
+  assert.equal(opening.components[0].components[0].url,opening.embeds[0].url);
   assert.deepEqual(d.writes[0].body.allowed_mentions,{parse:[],users:[]});
 });
 
@@ -122,7 +127,7 @@ test("first confirmation posts numbered members once, republication edits in pla
   assert.equal(d.writes[1].method,"PATCH");
   assert.equal(d.writes[1].url,base+"/"+message);
   assert.deepEqual(d.writes[1].body.allowed_mentions,{parse:[],users:[]});
-  assert.match(d.writes[1].body.content,/`01`  B/);
+  assert.match(d.writes[1].body.embeds[0].description,/`01`  B/);
   await d.run("withdraw");
   assert.equal(d.writes[2].method,"PATCH");
   assert.equal(d.writes[2].body.content,"");
@@ -195,4 +200,20 @@ test("channel permission check only reads the fixed channel, guild roles, and th
   await assert.rejects(checkChannel(env.token,http),/Send Messages/);
   overwrites.push({id,type:1,allow:"2048",deny:"0"});
   assert.deepEqual(await checkChannel(env.token,http),{ready:true});
+});
+
+test("an opt-in notification keeps every linked coach even after 31 long manual names",async()=>{
+  const {messageFor}=await import("./functions/flockville-announce/announcement.mjs");
+  const entries=Array.from({length:31},()=>({name:"𝙎".repeat(64)}));
+  entries.push({name:"Final coach",discord_id:id});
+  const payload=messageFor(entries,false);
+  assert.equal(payload.content,"<@"+id+">");
+  assert.deepEqual(payload.allowed_mentions,{parse:[],users:[id]});
+  const roster=payload.embeds[0].description;
+  assert.ok(roster.length<=4096 && roster.isWellFormed());
+  assert.equal(roster.split("\n\n").length,4);
+  assert.ok(roster.endsWith("`32`  <@"+id+">"));
+  const edit=messageFor(entries,true);
+  assert.deepEqual(edit.allowed_mentions,{parse:[],users:[]});
+  assert.equal(edit.embeds[0].description,roster);
 });
