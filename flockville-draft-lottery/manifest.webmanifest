@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "Flockville Hub",
+  "short_name": "Flockville",
+  "description": "Flockville’s game day rules, league schedule and draft tools.",
+  "lang": "en-US",
+  "start_url": "/?page=home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#100c1a",
+  "theme_color": "#100c1a",
+  "icons": [
+    {
+      "src": "assets/league/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/league/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Game Day Central",
+      "url": "/?page=home#game-day"
+    },
+    {
+      "name": "League rules",
+      "url": "/?page=rules"
+    },
+    {
+      "name": "Ability Guide",
+      "url": "/?page=ability"
+    }
+  ]
+}

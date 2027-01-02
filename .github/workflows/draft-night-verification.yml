@@ -1,4 +1,4 @@
-name: Verify Flockville Discord artwork and selection endpoints
+name: Verify the Flockville game day homepage and install assets
 on:
   push:
     branches: ['verify/draft-night-a992cd8']
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check the selection page, public board read and turn endpoint without sending messages
+      - name: Check Game Day Central, league status, manifest and bot endpoints without publishing
         working-directory: flockville-draft-lottery
         run: |
           node <<'JS'
@@ -28,14 +28,15 @@ jobs:
             if (!result.ok) throw Error("HTTP "+result.status+" on "+file);
             if (file === "index.html") {
               const html=await result.text();
-              if (!["selection-view.js?v=turns2", "supabase-history.js?v=turns1","selection.css?v=turns2"].every(src=>html.includes(src))) throw Error("Awaiting published selection page");
+              if (!["https://neonsportz.com/leagues/FLOCK", "Game Day Central", "manifest.webmanifest", "league-hub.js?v=weekly1", "game-day.js?v=weekly1","game-day.css?v=weekly1", "discord.com/widget?id=715769614730133575","selection-view.js?v=turns2", "supabase-history.js?v=weekly1","selection.css?v=turns2"].every(src=>html.includes(src))) throw Error("Awaiting published weekly page");
             } else if (!fs.readFileSync(file).equals(Buffer.from(await result.arrayBuffer()))) {
               throw Error("Version mismatch on "+file);
             }
           }
           (async()=>{
-            const files = ["?page=selection","selection-view.js?v=turns2","selection.css?v=turns2",
-              "supabase-history.js?v=turns1","team-selection.js","lottery-stage-3d.js?v=night2","assets/league/draft-machine.webp",
+            const files = ["?page=home","?page=selection","game-day.css?v=weekly1","game-day.js?v=weekly1","advance-clock.js?v=weekly1","league-hub.js?v=weekly1",
+              "manifest.webmanifest","assets/league/app-180.png","assets/league/app-192.png","assets/league/app-512.png","info.html","selection-view.js?v=turns2","selection.css?v=turns2",
+              "supabase-history.js?v=weekly1","team-selection.js","lottery-stage-3d.js?v=night2","assets/league/draft-machine.webp",
               "assets/league/crest.webp","assets/league/wings.webp",
               ...Object.values(require("./assets/team-logos/manifest.json").logos)];
             require("./supabase-config.js");
@@ -51,10 +52,21 @@ jobs:
                 if(!cors.ok || !cors.headers.get("access-control-allow-origin"))throw Error("Admin preflight failed "+cors.status);
                 const announcement=await fetch(url+"/functions/v1/flockville-announce",{method:"OPTIONS",signal:AbortSignal.timeout(10000)});
                 if(!announcement.ok || !announcement.headers.get("access-control-allow-origin"))throw Error("Announcement preflight failed "+announcement.status);
+                const activity=await fetch(url+"/rest/v1/flockville_home_activity?select=updated_at,next_at,selection_live,lottery_live",{
+                  headers:{apikey:anonKey},signal:AbortSignal.timeout(10000)});
+                const home=activity.ok?(await activity.json())[0]:null;
+                if(!home || typeof home.lottery_live!=="boolean" || typeof home.selection_live!=="boolean" || !Number.isFinite(Date.parse(home.next_at))) throw Error("Home status failed "+activity.status);
+                const dashboard=await fetch(url+"/rest/v1/flockville_dashboard?select=season_year,announcements,event_title,event_at,week_label,advance_override_at,advance_replaces_at,updated_at&id=eq.1",{headers:{apikey:anonKey},signal:AbortSignal.timeout(10000)});
+                if(!dashboard.ok || (await dashboard.json())[0]?.updated_at!==home.updated_at)throw Error("Dashboard failed "+dashboard.status);
+                const weekly=url+"/functions/v1/flockville-announce/advance";
+                const preflight=await fetch(weekly,{method:"OPTIONS",signal:AbortSignal.timeout(12000)});
+                if(!preflight.ok||!preflight.headers.get("access-control-allow-origin"))throw Error("Weekly preflight failed "+preflight.status);
+                const blocked=await fetch(weekly,{method:"POST",body:JSON.stringify({action:"preview"}),headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(10000)});
+                if(![401,403].includes(blocked.status))throw Error("Expected sign-in for weekly preview");
                 const unsigned=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},
                   body:JSON.stringify({type:1}),signal:AbortSignal.timeout(8000)});
                 if(unsigned.status!==401)throw Error("Unexpected unsigned PING status "+unsigned.status);
-                console.log("Confirmed",files.length,"files including crest, banner and all 32 mascots, public board read, both function preflights and signed-only interaction handler.");
+                console.log("Confirmed",files.length,"files, weekly dashboard, live activity, public board, preflights, preview sign-in and signed-only Discord gate.");
                 return;
               } catch(e){
                 console.log(e.message, e.cause?.code || "");

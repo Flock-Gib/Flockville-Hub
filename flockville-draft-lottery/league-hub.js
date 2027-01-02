@@ -1,5 +1,6 @@
 (() => {
   const client = supabaseHistoryClient;
+  const gameDay = window.flockvilleGameDay;
   const $ = (id) => document.getElementById(id);
   const correctionKey = "flockvilleHistoryCorrections";
   let dashboard = null;
@@ -79,6 +80,8 @@
       : archive ? `<p class="helper-text">${archive} · <a href="?page=history#cloudHistoryHeading">Check history</a></p>`
         : '<p class="helper-text">No saved results are available. Visit History or Watch live for updates.</p>';
     $("homeSeason").textContent = dashboard?.season_year || (admin ? state.seasonYear : news || "To be announced");
+    $("homeWeek").textContent = dashboard?.week_label || "";
+    $("homeWeek").hidden = !$("homeWeek").textContent;
     $("homePick").textContent = latest ? `${latest.year} · #1 ${latest.finalOrder[0].team}` : archive || "No results yet";
     $("homeArchiveLabel").textContent = archive && years.length ? "Saved on this device" : "League archive";
     $("homeArchive").textContent = !years.length && archive
@@ -101,6 +104,7 @@
   }
 
   function fillEditor() {
+    gameDay.apply(dashboard);
     $("hubSeason").value = dashboard?.season_year || state.seasonYear;
     $("hubAnnouncements").value = dashboard?.announcements || "";
     $("hubEventTitle").value = dashboard?.event_title || "";
@@ -109,19 +113,22 @@
       ? new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
   }
 
-  async function loadDashboard() {
+  async function loadDashboard(background = false) {
     if (!client?.isConfigured()) { render(); fillEditor(); return; }
-    if (dashboardLoading) return;
+    if (dashboardLoading || (background && (gameDay.editing() || $("hubSaveBtn").disabled))) return;
     dashboardLoading = true;
     render();
     $("hubSaveBtn").disabled = true;
     try {
-      dashboard = await client.loadDashboard();
+      const settings = await client.loadDashboard();
+      if (background && gameDay.editing()) return;
+      dashboard = settings;
       dashboardLoaded = true;
       dashboardError = "";
       $("hubSaveStatus").textContent = "";
       fillEditor();
     } catch (error) {
+      if (background) return;
       dashboardError = "Can’t reach league updates. Rules and tools are still available.";
       $("hubSaveStatus").textContent = /\(404\)|PGRST205/.test(error.message)
         ? "Dashboard unavailable. Commissioners can run the updated supabase/schema.sql." : "";
@@ -148,15 +155,19 @@
       $("hubSaveStatus").textContent = "Choose a valid season and give any scheduled event a title and valid time.";
       return;
     }
+    let weekly;
+    try { weekly = gameDay.settings(); }
+    catch (error) { $("hubSaveStatus").textContent = error.message; return; }
     $("hubSaveBtn").disabled = true;
     $("hubSaveStatus").textContent = "Publishing…";
     try {
       dashboard = await client.saveDashboard({
-        season_year: year, announcements: $("hubAnnouncements").value.trim(),
+        ...weekly, season_year: year, announcements: $("hubAnnouncements").value.trim(),
         event_title: title, event_at: time ? new Date(time).toISOString() : null,
       });
       dashboardLoaded = true;
       dashboardError = "";
+      gameDay.apply(dashboard);
       render();
       $("hubSaveStatus").textContent = "Dashboard published.";
     } catch (error) {
@@ -339,6 +350,7 @@
   }
 
   syncDiscordWidget();
+  gameDay.watch(() => loadDashboard(true));
   window.addEventListener("hub:render", render);
   window.addEventListener("hub:navigate", () => {
     syncDiscordWidget();

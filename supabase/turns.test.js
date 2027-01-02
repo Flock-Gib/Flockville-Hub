@@ -32,6 +32,26 @@ test('Discord turns are serialized, bound to linked coaches, and publish only co
     for(const file of fs.readdirSync(__dirname+'/migrations').filter(f=>f.endsWith('.sql')).sort())
       await db.exec(fs.readFileSync(__dirname+'/migrations/'+file,'utf8'));
     await db.exec(`insert into public.flockville_admins values ('${id}'); update public.flockville_team_selection set discord_role_id='${role}'`);
+    const activity=()=>row("select * from public.flockville_home_activity");
+    await admin();
+    await db.exec("insert into public.flockville_dashboard(id,season_year,week_label) values (1,2027,'Wild Card')");
+    const weekly=await activity();
+    assert.equal(weekly.week_label,"Wild Card");
+    assert.equal(weekly.lottery_live,false);
+    assert.equal(weekly.selection_live,false);
+    const clock=require("../flockville-draft-lottery/advance-clock.js");
+    assert.equal(+weekly.next_at,clock.nextAdvance(Date.now()).at);
+    const newTime=new Date(Date.now()+10800000);
+    await db.query("update public.flockville_dashboard set advance_override_at=$1, advance_replaces_at=$2",[newTime,weekly.next_at]);
+    assert.equal(+(await activity()).next_at,+newTime);
+    await db.exec("update public.flockville_dashboard set advance_override_at=now()-interval '1 hour'");
+    assert.equal(+(await activity()).next_at,clock.nextAdvance(+weekly.next_at).at);
+    await db.exec("update public.flockville_dashboard set advance_override_at=null,advance_replaces_at=null");
+    await assert.rejects(row("select * from public.flockville_advance_posts"),/permission denied/);
+    await service();
+    await db.exec("insert into public.flockville_advance_posts(dashboard_version,deadline) values(now(),now())");
+    await db.exec("update public.flockville_advance_posts set message_id='123456789012345678'");
+    await admin();
     const b={members:[first,second,third,"444444444444444444","555555555555555555"].map((uid,i)=>({
       id:'d'+uid,name:['A','B','C','Reserved','Waiting'][i],team:['','','DAL','NYG',''][i],limit:i===0?10:0
     })),source:{guild,role},held:S.teams.map(t=>t.id).filter(c=>!['DAL','NYG','BAL','BUF'].includes(c)),order:[]};
@@ -49,6 +69,10 @@ test('Discord turns are serialized, bound to linked coaches, and publish only co
     await assert.rejects(turn('claim',3,first,'BAL'),/permission denied/);
     await assert.rejects(row("select board from public.flockville_team_selection"),/permission denied/);
     await assert.rejects(row("select turn_state from public.flockville_selection_announcement"),/permission denied/);
+    assert.equal((await activity()).selection_live,true);
+    assert.doesNotMatch(JSON.stringify(await activity()),/11111111|Reserved|Waiting|turns|teams|picks/);
+    await assert.rejects(row("select * from public.flockville_advance_posts"),/permission denied/);
+    await assert.rejects(db.exec("update public.flockville_dashboard set week_label='x'"),/permission denied/);
     const pub=await order();
     assert.deepEqual(pub.turns,{state:'live',teams:[null,null,'SET'],revision:3,next:1});
     assert.doesNotMatch(JSON.stringify(pub),/NYG|DAL|Reserved|Waiting|limit|discord|11111111/);
@@ -84,6 +108,9 @@ test('Discord turns are serialized, bound to linked coaches, and publish only co
     await db.exec('update public.flockville_selection_announcement set delivered=version');
     await turn('start_private',10);await delivery(11);await turn('claim',11,first,'BAL');
     assert.equal((await order()).turns,null);
+    await db.exec("set role anon");
+    assert.equal((await activity()).selection_live,false);
+    await service();
     const retry=crypto.randomUUID();
     await turn('deliver',12,null,null,retry);await turn('failed',12,null,null,retry);
     await delivery(12);

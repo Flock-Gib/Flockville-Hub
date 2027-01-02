@@ -31,7 +31,7 @@ test("no announcement leaves no banner or empty news block, and shortcut names m
   await expect(page.locator("#announcementBanner")).toBeHidden();
   await expect(page.locator("#moreAnnouncements")).toBeHidden();
   await expect(page.locator("#hubRetry")).toBeHidden();
-  const links = await page.locator('#home a[href^="?page="]').evaluateAll(items => items.map(item => ({
+  const links = await page.locator('#home a[href^="?page="]:not([href*="topic="]):visible').evaluateAll(items => items.map(item => ({
     href: item.getAttribute("href"),
     name: (item.querySelector("strong") || item).textContent.trim(),
   })));

@@ -181,6 +181,12 @@ create table if not exists public.flockville_dashboard (
   event_at timestamptz,
   updated_at timestamptz not null default now()
 );
+-- Dashboard settings remain under the existing commissioner write policies.
+alter table public.flockville_dashboard
+  add column if not exists week_label text not null default '' check (length(week_label)<=32 and week_label !~ '[[:cntrl:]]'),
+  add column if not exists advance_override_at timestamptz,
+  add column if not exists advance_replaces_at timestamptz;
+
 alter table public.flockville_dashboard enable row level security;
 revoke all on public.flockville_dashboard from public, anon, authenticated;
 grant select on public.flockville_dashboard to anon, authenticated;
